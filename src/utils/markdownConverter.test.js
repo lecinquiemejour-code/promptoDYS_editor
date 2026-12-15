@@ -102,3 +102,45 @@ describe('htmlToMarkdown : lignes vides', () => {
     expect(htmlToMarkdown('<p>a\n\n\n\nb</p>')).toBe('a\n\nb');
   });
 });
+
+describe('markdownToHtml : puces', () => {
+  const UL = '<ul style="padding-left: 2.5em;">';
+
+  it.each([
+    ['- pomme\n- poire'],
+    ['* pomme\n* poire'],
+    ['+ pomme\n+ poire'],
+  ])('fait une liste à puces de %p', (markdown) => {
+    expect(markdownToHtml(markdown)).toBe(`${UL}<li>pomme</li><li>poire</li></ul>`);
+  });
+
+  it('applique l\'italique dans une puce *', () => {
+    expect(markdownToHtml('* *mot* en italique')).toBe(`${UL}<li><em>mot</em> en italique</li></ul>`);
+  });
+
+  it('garde la <div> du paragraphe qui précède une liste', () => {
+    expect(markdownToHtml('**Titre**\n\n* a\n* b')).toBe(`<div><strong>Titre</strong></div>\n${UL}<li>a</li><li>b</li></ul>`);
+    expect(markdownToHtml('texte\n\n1. un')).toBe('<div>texte</div>\n<ol style="padding-left: 2.5em;"><li>un</li></ol>');
+  });
+
+  it('fait deux listes de deux listes séparées par une ligne vide', () => {
+    expect(markdownToHtml('- a\n- b\n\n- c')).toBe(`${UL}<li>a</li><li>b</li></ul>${UL}<li>c</li></ul>`);
+  });
+
+  it.each([
+    ['*mot* au début'],
+    ['***'],
+    ['2 * 3 = 6'],
+  ])('ne fait pas une puce de %p', (markdown) => {
+    expect(markdownToHtml(markdown)).not.toContain('<li>');
+  });
+});
+
+describe('aller-retour Markdown → HTML → Markdown', () => {
+  it('garde les lignes vides autour des listes, même après plusieurs passages', () => {
+    const markdown = '**1. Le théorème**\n\n- Définition : le côté.\n- Propriété : $BC^2$.\n\n1. un\n2. deux\n\nFin.';
+    const once = htmlToMarkdown(markdownToHtml(markdown));
+    expect(once).toBe(markdown);
+    expect(htmlToMarkdown(markdownToHtml(once))).toBe(markdown);
+  });
+});

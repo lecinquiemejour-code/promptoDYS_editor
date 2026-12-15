@@ -6,7 +6,7 @@
 >
 > **Aucune modification de code n'a été faite.** Ce document est un constat et un plan ; chaque correction attend un GO.
 >
-> **Mise à jour du 15/12/2026.** Résolu : E2 (branche `fix/math-asterisks`). En partie : E3 (les puces `*` gardent leur étoile), E23 (premiers tests du convertisseur).
+> **Mise à jour du 15/12/2026.** Résolus : E2 (branche `fix/math-asterisks`), E3 (branches `fix/math-asterisks` et `fix/star-bullets`). En partie : E23 (premiers tests du convertisseur).
 
 ---
 
@@ -103,7 +103,15 @@ Dans le second cas, MathJax reçoit `$a<em>b</em>c$` et ne rend plus la formule.
 
 ### E3. Les listes à puces écrites avec `*` perdent leurs puces
 
-**Statut : en partie résolu** (branche `fix/math-asterisks`). Le nettoyage ne supprime plus les étoiles, et la nouvelle règle d'italique ne prend plus `* pomme` pour de l'italique : la liste s'affiche « * pomme », sans perte, mais toujours sans vraie puce. Reste à reconnaître `*` et `+` dans `markdownToHtml`.
+**Statut : ✅ résolu** (branches `fix/math-asterisks` puis `fix/star-bullets`) :
+- le nettoyage ne supprime plus les étoiles, et la règle d'italique ne prend plus `* pomme` pour de l'italique ;
+- `markdownToHtml` reconnaît les puces `-`, `*` et `+` ;
+- les regex de listes acceptent un retrait d'espaces ou de tabulations seulement (`[ \t]*` au lieu de `\s*`) : `\s*` avalait la ligne vide d'avant, le paragraphe qui précède une liste perdait sa `<div>` et deux listes séparées par une ligne vide fusionnaient ;
+- `htmlToMarkdown` entoure chaque liste d'une ligne vide : sans elle, au passage suivant, le paragraphe d'avant se collait à la première puce (« **Titre**- Définition »), après une sauvegarde puis une réouverture par exemple. Plusieurs allers-retours donnent maintenant le même Markdown.
+
+Les listes imbriquées restent aplaties (E17).
+
+Restent, constatés en testant les allers-retours, hors listes : un `---` se colle au paragraphe en gras qui le suit (« ---**1. Le théorème** »), une ligne `$$` fermante au paragraphe suivant (« $$Fin. »), et autour d'un gras ou d'un italique hors `<div>`, des espaces disparaissent ou des retours à la ligne apparaissent (« **Date :**15/12/2026 », « *Remarque*importante »).
 
 **Où.** [markdownToHtml](../src/utils/markdownConverter.js#L320) ne reconnaît que `- `. Le nettoyage de [useEelBridge.js:34](../src/hooks/useEelBridge.js#L34) supprime ensuite tous les `*` restants.
 
@@ -234,7 +242,7 @@ Testé sur la fonction réelle :
 |---|---|
 | `---` (séparateur, imposé par le prompt) | Affiché en texte brut `<div>---</div>`, pas de `<hr>` |
 | `[texte](url)` (lien) | Affiché en texte brut avec les crochets |
-| `* item` (puce) | Voir E3 |
+| `* item` (puce) | Voir E3 (résolu) |
 | Listes imbriquées | Aplaties |
 | Blocs de code ` ``` ` | Non reconnus |
 | `<h2>` sur plusieurs lignes | La regex sans drapeau `s` ne matche pas |
@@ -334,7 +342,7 @@ qui vide `../../PythonProjects/PromptoDYS/build_web/static/`, copie `build/` ded
 
 ### E23. Aucun test
 
-**Statut : en partie résolu** (branche `fix/math-asterisks`). `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2). Restent les cas E1, E3, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
+**Statut : en partie résolu** (branche `fix/math-asterisks`). `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces et l'aller-retour des listes (cas E3). Restent les cas E1, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
 
 `react-scripts test` est disponible et jsdom est déjà installé. `markdownConverter.js` est une fonction pure : les cinq reproductions de cette revue (E1, E2, E3, E8, E17) sont déjà des cas de test, il suffit de les écrire en `expect(...)`. Dix tests protègent le cœur avant toute refonte.
 
@@ -440,7 +448,7 @@ Chaque lot est un commit. Chaque étape attend un GO et s'accompagne d'une mise 
 |---|---|---|---|---|---|
 | E1 | 🔴 Critique | Texte avec `<` `>` tronqué à la conversion | Oui | Faible | 3 |
 | E2 | 🔴 Critique | Astérisques des maths convertis en italique ✅ Résolu | Oui | Faible | 3 |
-| E3 | 🟠 Important | Puces `*` perdues (en partie résolu) | Oui | Trivial | 3 |
+| E3 | 🟠 Important | Puces `*` perdues ✅ Résolu | Oui | Trivial | 3 |
 | E8 | 🟠 Important | Attributs arbitraires conservés dans les spans (XSS local) | Oui | Faible | 3 |
 | E4 | 🟠 Important | Réhydratation des images à chaque frappe | Lecture | Faible | 2 |
 | E5 | 🟠 Important | Triple traitement par frappe, double `selectionchange` | Lecture | Faible | 2 |
