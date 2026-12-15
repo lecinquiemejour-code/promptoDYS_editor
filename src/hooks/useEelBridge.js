@@ -1,51 +1,6 @@
 import { useEffect } from 'react';
-import { htmlToMarkdown, markdownToHtml, isMarkdownContent } from '../utils/markdownConverter';
+import { cleanBlankLines, htmlToMarkdown, markdownToHtml } from '../utils/markdownConverter';
 import { saveImage } from '../utils/imageStore';
-
-/**
- * Nettoie le contenu Markdown injecté pour éviter les défauts d'affichage
- * - Supprime les astérisques isolés (préserve **gras** et *italique*)
- * - Supprime les lignes vides excessives
- * @param {string} content - Le contenu Markdown à nettoyer
- * @returns {string} - Le contenu nettoyé
- */
-const cleanIsolatedAsterisks = (content) => {
-    if (!content) return '';
-
-    // Préserver temporairement les syntaxes Markdown valides
-    const preservedPatterns = [];
-    let tempContent = content;
-
-    // 1. Préserver les gras (**texte**)
-    tempContent = tempContent.replace(/\*\*([^*]+)\*\*/g, (match) => {
-        const marker = `__BOLD_${preservedPatterns.length}__`;
-        preservedPatterns.push(match);
-        return marker;
-    });
-
-    // 2. Préserver les italiques valides (*texte*)
-    tempContent = tempContent.replace(/\*([^*\s][^*]*[^*\s])\*/g, (match) => {
-        const marker = `__ITALIC_${preservedPatterns.length}__`;
-        preservedPatterns.push(match);
-        return marker;
-    });
-
-    // 3. Supprimer tous les astérisques restants (isolés)
-    tempContent = tempContent.replace(/\*/g, '');
-
-    // 4. Supprimer les lignes vides excessives (garder max 1 ligne vide entre les blocs)
-    tempContent = tempContent.replace(/\n{3,}/g, '\n\n');
-
-    // 5. Supprimer les lignes vides en début et fin
-    tempContent = tempContent.trim();
-
-    // 6. Restaurer les syntaxes Markdown préservées
-    tempContent = tempContent.replace(/__(?:BOLD|ITALIC)_(\d+)__/g, (match, index) => {
-        return preservedPatterns[parseInt(index)] || '';
-    });
-
-    return tempContent;
-};
 
 /**
  * Hook pour l'intégration Eel (Python ↔ JavaScript)
@@ -79,8 +34,8 @@ export const useEelBridge = (content, setContent, viewMode, notifyExternalUpdate
 
                 if (!content) return '';
 
-                // Si on est en vue Markdown ou si le contenu est déjà du Markdown
-                if (viewMode === 'markdown' || isMarkdownContent(content)) {
+                // En vue Markdown, le contenu est déjà du Markdown ; ailleurs, c'est du HTML
+                if (viewMode === 'markdown') {
                     console.log('✅ Contenu déjà en Markdown');
                     return content;
                 }
@@ -101,9 +56,7 @@ export const useEelBridge = (content, setContent, viewMode, notifyExternalUpdate
                     return false;
                 }
 
-                // Nettoyer les astérisques isolés du contenu injecté
-                const cleanedContent = cleanIsolatedAsterisks(newContent);
-                console.log('🧹 Nettoyage des astérisques isolés effectué');
+                const cleanedContent = cleanBlankLines(newContent);
 
                 // Forcer la perte de focus pour permettre la mise à jour (évite les blocages)
                 const activeElement = document.activeElement;
@@ -159,7 +112,7 @@ export const useEelBridge = (content, setContent, viewMode, notifyExternalUpdate
                 try {
                     // Récupérer le HTML actuel (toujours partir du HTML, quel que soit le viewMode)
                     let htmlContent = content;
-                    if (viewMode === 'markdown' || isMarkdownContent(content)) {
+                    if (viewMode === 'markdown') {
                         htmlContent = markdownToHtml(content);
                     }
 

@@ -106,8 +106,8 @@ export const htmlToMarkdown = (html) => {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
 
-    // Nettoyer le HTML d'abord
-    .replace(/\n\s*\n/g, '\n') // Supprimer les lignes vides multiples
+    // Nettoyer le HTML d'abord. Les lignes vides ne sont pas supprimées ici : l'éditeur est en pre-wrap, et un
+    // texte collé garde ses retours à la ligne dans le texte (<p>a\n\nb</p>). Elles sont limitées à une à la fin.
     .replace(/^\s+|\s+$/g, '') // Trim
 
     // Titres H1-H6
@@ -253,6 +253,17 @@ export const htmlToMarkdown = (html) => {
   return markdown;
 };
 
+// Formules MathJax : $$...$$ (sur plusieurs lignes possibles) puis $...$ (sur une ligne)
+const MATH_PATTERN = /\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g;
+
+// Gras **texte** et italique *texte* : pas d'espace juste après les étoiles ouvrantes ni juste avant les fermantes
+// (règle de Markdown), et pas au milieu d'un mot. Ainsi 2*3*4, a*b*c, 2 * 3 * 4 et 2**3 gardent leurs étoiles.
+// L'italique ne commence pas non plus juste après ) et ne finit pas juste avant ( : (x+1)*(x+2)*(x+3) est un produit.
+// Même règle que le rapport PDF de PromptoDYS_app (pdf_report._BOLD_PATTERN et _ITALIC_PATTERN).
+// \p{L}\p{N} plutôt que \w, qui ignore les lettres accentuées.
+const BOLD_PATTERN = /(?<![\p{L}\p{N}_*])\*\*(?![\s*])([^*\n]+?)(?<![\s*])\*\*(?![\p{L}\p{N}_*])/gu;
+const ITALIC_PATTERN = /(?<![\p{L}\p{N}_*)])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\p{L}\p{N}_*(])/gu;
+
 /**
  * Convertit du Markdown en HTML
  * @param {string} markdown - Le contenu Markdown à convertir
@@ -269,11 +280,20 @@ export const markdownToHtml = (markdown) => {
     return marker;
   });
 
+  const mathMarkers = [];
+
   let html = tempMarkdown
     // Échapper les caractères HTML spéciaux SAUF pour les spans préservés
     .replace(/&(?!__SPAN_PRESERVE_)/g, '&amp;')
     .replace(/<(?!__SPAN_PRESERVE_)/g, '&lt;')
     .replace(/>(?!__SPAN_PRESERVE_)/g, '&gt;')
+
+    // Mettre les formules à l'abri, après l'échappement (x<5 reste x&lt;5) : rien ne doit les modifier
+    .replace(MATH_PATTERN, (match) => {
+      const marker = `__MATH_PRESERVE_${mathMarkers.length}__`;
+      mathMarkers.push(match);
+      return marker;
+    })
 
     // Titres H1-H6
     .replace(/^#{6}\s+(.+)$/gm, '<h6>$1</h6>')
@@ -311,8 +331,8 @@ export const markdownToHtml = (markdown) => {
     .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<p class="image-line" style="display: block; margin: 1em 0; text-align: left;"><img src="$2" alt="$1" style="max-width: 100%; height: auto; display: block;" /></p>')
 
     // Formatage gras et italique
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(BOLD_PATTERN, '<strong>$1</strong>')
+    .replace(ITALIC_PATTERN, '<em>$1</em>')
 
     // TRAITER LES LISTES AVANT LA CONVERSION \n -> <br>
 
@@ -431,28 +451,23 @@ export const markdownToHtml = (markdown) => {
 
     // Nettoyer les lignes vides multiples
     .replace(/\n{2,}/g, '\n')
-    .replace(/^\n+|\n+$/g, '');
+    .replace(/^\n+|\n+$/g, '')
+
+    // Restaurer les formules en dernier, telles quelles
+    .replace(/__MATH_PRESERVE_(\d+)__/g, (match, index) => {
+      return mathMarkers[parseInt(index)] || '';
+    });
 
   return html;
 };
 
 /**
- * Détecte si le contenu contient de la syntaxe Markdown
- * @param {string} content - Le contenu à analyser
- * @returns {boolean} - true si c'est du Markdown
+ * Nettoie le Markdown envoyé par Python avant de l'afficher : au plus une ligne vide entre deux blocs,
+ * aucune au début ni à la fin. Les astérisques sont du contenu (calculs, formules, puces) : on n'y touche pas.
+ * @param {string} markdown - Le contenu Markdown à nettoyer
+ * @returns {string} - Le contenu nettoyé
  */
-export const isMarkdownContent = (content) => {
-  if (!content) return false;
-
-  const markdownPatterns = [
-    /^#{1,6}\s+/m,           // Titres
-    /\*\*[^*]+\*\*/,         // Gras
-    /\*[^*]+\*/,             // Italique
-    /^[-*]\s+/m,             // Listes à puces
-    /^\d+\.\s+/m,            // Listes numérotées
-    /^[a-z]\.\s+/m,          // Listes alphabétiques
-    /!\[.*?\]\([^)]+\)/      // Images
-  ];
-
-  return markdownPatterns.some(pattern => pattern.test(content));
+export const cleanBlankLines = (markdown) => {
+  if (!markdown) return '';
+  return markdown.replace(/\n{3,}/g, '\n\n').trim();
 };
