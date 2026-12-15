@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { htmlToMarkdown, markdownToHtml, isMarkdownContent } from '../utils/markdownConverter';
+import { htmlToMarkdown, markdownToHtml } from '../utils/markdownConverter';
 import { saveImage } from '../utils/imageStore';
 
 /**
@@ -79,8 +79,8 @@ export const useEelBridge = (content, setContent, viewMode, notifyExternalUpdate
 
                 if (!content) return '';
 
-                // Si on est en vue Markdown ou si le contenu est déjà du Markdown
-                if (viewMode === 'markdown' || isMarkdownContent(content)) {
+                // En vue Markdown, le contenu est déjà du Markdown ; ailleurs, c'est du HTML
+                if (viewMode === 'markdown') {
                     console.log('✅ Contenu déjà en Markdown');
                     return content;
                 }
@@ -159,7 +159,7 @@ export const useEelBridge = (content, setContent, viewMode, notifyExternalUpdate
                 try {
                     // Récupérer le HTML actuel (toujours partir du HTML, quel que soit le viewMode)
                     let htmlContent = content;
-                    if (viewMode === 'markdown' || isMarkdownContent(content)) {
+                    if (viewMode === 'markdown') {
                         htmlContent = markdownToHtml(content);
                     }
 

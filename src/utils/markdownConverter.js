@@ -435,24 +435,3 @@ export const markdownToHtml = (markdown) => {
 
   return html;
 };
-
-/**
- * Détecte si le contenu contient de la syntaxe Markdown
- * @param {string} content - Le contenu à analyser
- * @returns {boolean} - true si c'est du Markdown
- */
-export const isMarkdownContent = (content) => {
-  if (!content) return false;
-
-  const markdownPatterns = [
-    /^#{1,6}\s+/m,           // Titres
-    /\*\*[^*]+\*\*/,         // Gras
-    /\*[^*]+\*/,             // Italique
-    /^[-*]\s+/m,             // Listes à puces
-    /^\d+\.\s+/m,            // Listes numérotées
-    /^[a-z]\.\s+/m,          // Listes alphabétiques
-    /!\[.*?\]\([^)]+\)/      // Images
-  ];
-
-  return markdownPatterns.some(pattern => pattern.test(content));
-};

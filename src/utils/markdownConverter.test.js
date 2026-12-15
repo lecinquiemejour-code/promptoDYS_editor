@@ -1,0 +1,44 @@
+// Tests du convertisseur Markdown ↔ HTML (constat E2 de doc/REVUE_EDITEUR.md)
+import { markdownToHtml } from './markdownConverter';
+
+describe('markdownToHtml : italique', () => {
+  it('met en italique un mot entre étoiles', () => {
+    expect(markdownToHtml('un *mot* ici')).toBe('<div>un <em>mot</em> ici</div>');
+  });
+
+  it('met en italique entre parenthèses et avant une ponctuation', () => {
+    expect(markdownToHtml('(*relue*).')).toBe('<div>(<em>relue</em>).</div>');
+  });
+
+  it('gère le gras et l\'italique ensemble', () => {
+    expect(markdownToHtml('**gras** et *italique*')).toBe('<div><strong>gras</strong> et <em>italique</em></div>');
+  });
+});
+
+describe('markdownToHtml : les étoiles des calculs ne sont pas de l\'italique', () => {
+  it.each([
+    ['a*b*c'],
+    ['2*3*4 = 24'],
+    ['2 * 3 * 4 = 24'],
+    ['x*2 puis y*3'],
+  ])('garde %p tel quel', (markdown) => {
+    expect(markdownToHtml(markdown)).toBe(`<div>${markdown}</div>`);
+  });
+});
+
+describe('markdownToHtml : les formules restent intactes', () => {
+  it.each([
+    ['$x*y*z$'],
+    ['$$a*b*c$$'],
+    ['$x *y* z$'],
+    ['$a*b$ et $c*d$'],
+  ])('garde %p tel quel', (markdown) => {
+    expect(markdownToHtml(markdown)).toBe(`<div>${markdown}</div>`);
+  });
+
+  it('n\'associe pas une étoile de formule à l\'italique d\'un paragraphe suivant', () => {
+    const html = markdownToHtml('L\'aire vaut $L*l$.\n\nUn *carré* a 4 côtés.');
+    expect(html).toBe('<div>L\'aire vaut $L*l$.</div>\n<div>Un <em>carré</em> a 4 côtés.</div>');
+  });
+});
+
