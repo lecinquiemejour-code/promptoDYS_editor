@@ -457,3 +457,14 @@ export const markdownToHtml = (markdown) => {
 
   return html;
 };
+
+/**
+ * Nettoie le Markdown envoyé par Python avant de l'afficher : au plus une ligne vide entre deux blocs,
+ * aucune au début ni à la fin. Les astérisques sont du contenu (calculs, formules, puces) : on n'y touche pas.
+ * @param {string} markdown - Le contenu Markdown à nettoyer
+ * @returns {string} - Le contenu nettoyé
+ */
+export const cleanBlankLines = (markdown) => {
+  if (!markdown) return '';
+  return markdown.replace(/\n{3,}/g, '\n\n').trim();
+};

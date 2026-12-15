@@ -1,5 +1,5 @@
 // Tests du convertisseur Markdown ↔ HTML (constat E2 de doc/REVUE_EDITEUR.md)
-import { markdownToHtml } from './markdownConverter';
+import { cleanBlankLines, markdownToHtml } from './markdownConverter';
 
 describe('markdownToHtml : italique', () => {
   it('met en italique un mot entre étoiles', () => {
@@ -48,5 +48,20 @@ describe('markdownToHtml : les formules restent intactes', () => {
 
   it('garde une formule dans un titre', () => {
     expect(markdownToHtml('### Aire : $L*l*h$')).toBe('<h3>Aire : $L*l*h$</h3>');
+  });
+});
+
+describe('cleanBlankLines', () => {
+  it('garde au plus une ligne vide entre deux blocs, aucune au début ni à la fin', () => {
+    expect(cleanBlankLines('\n\nA\n\n\n\nB\n\n')).toBe('A\n\nB');
+  });
+
+  it.each([
+    ['5 * 3 = 15'],
+    ['$L*l$ et $a*b*c$'],
+    ['* pomme\n* poire'],
+    ['un *mot* et du **gras**'],
+  ])('garde les étoiles de %p', (markdown) => {
+    expect(cleanBlankLines(markdown)).toBe(markdown);
   });
 });

@@ -5,6 +5,8 @@
 > Date : 12/10/2026. Commit revu : `0b91ed3f`. Périmètre : sources `src/`, configuration de build, dépendances, bundle produit, pont Eel. Les chemins de fichiers sont relatifs à la racine du dépôt.
 >
 > **Aucune modification de code n'a été faite.** Ce document est un constat et un plan ; chaque correction attend un GO.
+>
+> **Mise à jour du 15/12/2026.** Résolu : E2 (branche `fix/math-asterisks`). En partie : E3 (les puces `*` gardent leur étoile), E23 (premiers tests du convertisseur).
 
 ---
 
@@ -76,6 +78,13 @@ Sortie MD   : "Si x3 alors ok"
 
 ### E2. Les astérisques des calculs sont convertis en italique
 
+**Statut : ✅ résolu** (branche `fix/math-asterisks`, 15/12/2026). Trois correctifs :
+- `markdownToHtml` met les formules `$...$` et `$$...$$` à l'abri par des marqueurs avant toute conversion, et l'italique suit la même règle que le rapport PDF de PromptoDYS_app : pas d'espace juste après l'étoile ouvrante ni juste avant la fermante, pas d'italique au milieu d'un mot. `2*3*4`, `a*b*c`, `2 * 3 * 4` et `$x*y*z$` restent tels quels.
+- `cleanIsolatedAsterisks` est remplacée par `cleanBlankLines`, qui ne touche plus aux `*`. Elle supprimait les étoiles « isolées » (`5 * 3` devenait `5  3`, `$a*b*c$` devenait `$a*bc$`) et laissait fuir un marqueur `__BOLD_n__` quand un gras était dans un italique (`*voir **page 3** ici*` devenait `*voir __BOLD_0__ ici*`) : c'est la source des marqueurs que Python remplace par `---`.
+- `isMarkdownContent` est supprimée. `readMarkdown` et `readDocumentData` s'en servaient pour deviner si le contenu était du Markdown ; dans l'éditeur visuel, le seul ouvert aux élèves, c'est toujours du HTML. Deux étoiles (`2*3*4`, ou une dans deux paragraphes différents) suffisaient à faire envoyer le HTML brut à Python, recopié ensuite dans la note d'origine. Le format se déduit maintenant de la vue seule (`viewMode === 'markdown'`).
+
+Tests : `src/utils/markdownConverter.test.js`.
+
 **Où.** Deux endroits, dans les deux sens :
 - [markdownConverter.js:315](../src/utils/markdownConverter.js#L315) : `\*([^*]+)\*` → `<em>`.
 - [useEelBridge.js:27](../src/hooks/useEelBridge.js#L27) : `cleanIsolatedAsterisks` « préserve » comme italique tout ce qui est entre deux `*`, puis supprime les autres.
@@ -92,6 +101,8 @@ Dans le second cas, MathJax reçoit `$a<em>b</em>c$` et ne rend plus la formule.
 **Piste.** Protéger les segments `$...$` et `$$...$$` par des marqueurs avant toute conversion, comme c'est fait pour les spans. Exiger qu'un `*` d'italique soit collé au mot (`\*(\S[^*]*?\S)\*`) réduit déjà les faux positifs.
 
 ### E3. Les listes à puces écrites avec `*` perdent leurs puces
+
+**Statut : en partie résolu** (branche `fix/math-asterisks`). Le nettoyage ne supprime plus les étoiles, et la nouvelle règle d'italique ne prend plus `* pomme` pour de l'italique : la liste s'affiche « * pomme », sans perte, mais toujours sans vraie puce. Reste à reconnaître `*` et `+` dans `markdownToHtml`.
 
 **Où.** [markdownToHtml](../src/utils/markdownConverter.js#L320) ne reconnaît que `- `. Le nettoyage de [useEelBridge.js:34](../src/hooks/useEelBridge.js#L34) supprime ensuite tous les `*` restants.
 
@@ -322,6 +333,8 @@ qui vide `../../PythonProjects/PromptoDYS/build_web/static/`, copie `build/` ded
 
 ### E23. Aucun test
 
+**Statut : en partie résolu** (branche `fix/math-asterisks`). `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules et `cleanBlankLines` (cas E2). Restent les cas E1, E3, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
+
 `react-scripts test` est disponible et jsdom est déjà installé. `markdownConverter.js` est une fonction pure : les cinq reproductions de cette revue (E1, E2, E3, E8, E17) sont déjà des cas de test, il suffit de les écrire en `expect(...)`. Dix tests protègent le cœur avant toute refonte.
 
 ---
@@ -425,8 +438,8 @@ Chaque lot est un commit. Chaque étape attend un GO et s'accompagne d'une mise 
 | Réf. | Gravité | Constat | Reproduit | Effort | Lot |
 |---|---|---|---|---|---|
 | E1 | 🔴 Critique | Texte avec `<` `>` tronqué à la conversion | Oui | Faible | 3 |
-| E2 | 🔴 Critique | Astérisques des maths convertis en italique | Oui | Faible | 3 |
-| E3 | 🟠 Important | Puces `*` perdues | Oui | Trivial | 3 |
+| E2 | 🔴 Critique | Astérisques des maths convertis en italique ✅ Résolu | Oui | Faible | 3 |
+| E3 | 🟠 Important | Puces `*` perdues (en partie résolu) | Oui | Trivial | 3 |
 | E8 | 🟠 Important | Attributs arbitraires conservés dans les spans (XSS local) | Oui | Faible | 3 |
 | E4 | 🟠 Important | Réhydratation des images à chaque frappe | Lecture | Faible | 2 |
 | E5 | 🟠 Important | Triple traitement par frappe, double `selectionchange` | Lecture | Faible | 2 |
@@ -448,5 +461,5 @@ Chaque lot est un commit. Chaque étape attend un GO et s'accompagne d'une mise 
 | E20 | 🟠 Important | `react-scripts` abandonné, 102 vulnérabilités d'outillage | Audit | Moyen | 4 |
 | E21 | 🟡 Mineur | Copie manuelle du build vers Python | Doc | Trivial | 4 |
 | E22 | 🟡 Mineur | Version, README, polices en double, fichiers IDE versionnés | Lecture | Trivial | 4 |
-| E23 | 🟡 Mineur | Aucun test | Mesuré | Faible | 1 |
+| E23 | 🟡 Mineur | Aucun test (en partie résolu) | Mesuré | Faible | 1 |
 | A11y | 🔵 Amélioration | aria-labels, focus, modales, raccourcis | Lecture | Faible | 4 |
