@@ -191,6 +191,8 @@ export const htmlToMarkdown = (html) => {
     .replace(/<br\s*\/?>/gi, '\n')
 
     // Traiter les listes dans l'ordre de priorité : OL alphabétiques -> OL numériques -> UL puces
+    // Chaque liste est entourée d'une ligne vide : sinon, au passage suivant par markdownToHtml, le paragraphe
+    // d'avant se colle à la première puce (« **Titre**- Définition »). Les lignes vides en trop sont réduites à la fin.
 
     // 1. Listes alphabétiques (OL avec style lower-alpha) - DÉTECTION AMÉLIORÉE
     .replace(/<ol[^>]*(?:style="[^"]*list-style-type:\s*lower-alpha[^"]*"|style="[^"]*lower-alpha[^"]*")[^>]*>(.*?)<\/ol>/gis, (match, content) => {
@@ -198,11 +200,11 @@ export const htmlToMarkdown = (html) => {
       const startMatch = match.match(/start="(\d+)"/);
       const startIndex = startMatch ? parseInt(startMatch[1]) - 1 : 0;
 
-      return items.map((item, index) => {
+      return '\n\n' + items.map((item, index) => {
         const text = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
         const letter = String.fromCharCode(97 + startIndex + index);
         return `${letter}. ${text}`;
-      }).join('\n') + '\n';
+      }).join('\n') + '\n\n';
     })
 
     // 2. Listes numérotées (OL sans style lower-alpha) - REGEX RENFORCÉE
@@ -211,21 +213,21 @@ export const htmlToMarkdown = (html) => {
       const startMatch = match.match(/start="(\d+)"/);
       const startNumber = startMatch ? parseInt(startMatch[1]) : 1;
 
-      return items.map((item, index) => {
+      return '\n\n' + items.map((item, index) => {
         const text = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
         return `${startNumber + index}. ${text}`;
-      }).join('\n') + '\n';
+      }).join('\n') + '\n\n';
     })
 
     // 3. Listes à puces (UL) - NETTOYAGE DES BALISES INTERNES
     .replace(/<ul[^>]*>(.*?)<\/ul>/gis, (match, content) => {
       const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
-      return items.map(item => {
+      return '\n\n' + items.map(item => {
         const text = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1')
           .replace(/<[^>]+>/g, '') // Supprimer toutes les balises internes
           .trim();
         return `- ${text}`;
-      }).join('\n') + '\n';
+      }).join('\n') + '\n\n';
     })
 
     // Restaurer les spans colorés
@@ -335,15 +337,18 @@ export const markdownToHtml = (markdown) => {
     .replace(ITALIC_PATTERN, '<em>$1</em>')
 
     // TRAITER LES LISTES AVANT LA CONVERSION \n -> <br>
+    // Retrait en début de ligne : [ \t]* et non \s*, qui avalerait la ligne vide d'avant (le paragraphe précédent
+    // perdait sa <div>, et deux listes séparées par une ligne vide fusionnaient)
 
-    // Listes à puces
-    .replace(/^(\s*)-\s+(.+)$/gm, '<li data-type="bullet">$2</li>')
+    // Listes à puces : -, * ou + suivi d'un espace (Gemini écrit souvent *). L'italique est déjà converti :
+    // une étoile de puce, suivie d'un espace, n'en est jamais une
+    .replace(/^([ \t]*)[-*+]\s+(.+)$/gm, '<li data-type="bullet">$2</li>')
 
     // Listes numérotées - préserver le numéro original
-    .replace(/^(\s*)(\d+)\.\s+(.+)$/gm, '<li data-type="number" data-number="$2">$3</li>')
+    .replace(/^([ \t]*)(\d+)\.\s+(.+)$/gm, '<li data-type="number" data-number="$2">$3</li>')
 
     // Listes alphabétiques - préserver la lettre originale
-    .replace(/^(\s*)([a-z])\.\s+(.+)$/gm, '<li data-type="letter" data-letter="$2">$3</li>')
+    .replace(/^([ \t]*)([a-z])\.\s+(.+)$/gm, '<li data-type="letter" data-letter="$2">$3</li>')
 
     // Regrouper les éléments de liste consécutifs PAR TYPE HOMOGÈNE
     .replace(/(<li[^>]*data-type="[^"]*"[^>]*>.*?<\/li>\n?)+/gs, (match) => {
