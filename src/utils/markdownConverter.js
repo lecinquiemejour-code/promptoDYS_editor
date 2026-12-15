@@ -106,8 +106,8 @@ export const htmlToMarkdown = (html) => {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
 
-    // Nettoyer le HTML d'abord
-    .replace(/\n\s*\n/g, '\n') // Supprimer les lignes vides multiples
+    // Nettoyer le HTML d'abord. Les lignes vides ne sont pas supprimées ici : l'éditeur est en pre-wrap, et un
+    // texte collé garde ses retours à la ligne dans le texte (<p>a\n\nb</p>). Elles sont limitées à une à la fin.
     .replace(/^\s+|\s+$/g, '') // Trim
 
     // Titres H1-H6

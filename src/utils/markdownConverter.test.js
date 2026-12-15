@@ -1,5 +1,5 @@
 // Tests du convertisseur Markdown ↔ HTML (constat E2 de doc/REVUE_EDITEUR.md)
-import { cleanBlankLines, markdownToHtml } from './markdownConverter';
+import { cleanBlankLines, htmlToMarkdown, markdownToHtml } from './markdownConverter';
 
 describe('markdownToHtml : italique', () => {
   it('met en italique un mot entre étoiles', () => {
@@ -63,5 +63,22 @@ describe('cleanBlankLines', () => {
     ['un *mot* et du **gras**'],
   ])('garde les étoiles de %p', (markdown) => {
     expect(cleanBlankLines(markdown)).toBe(markdown);
+  });
+});
+
+describe('htmlToMarkdown : lignes vides', () => {
+  it('garde les lignes vides d\'une note collée (retours à la ligne dans le texte, affichés par pre-wrap)', () => {
+    const html = '<p>Maths 3eme\n\nle teorem\ndans un triangle\n\nexemple\nAB = 3 cm</p>';
+    expect(htmlToMarkdown(html)).toBe('Maths 3eme\n\nle teorem\ndans un triangle\n\nexemple\nAB = 3 cm');
+  });
+
+  it('garde les lignes vides d\'une note tapée (une <div> par ligne)', () => {
+    const html = '<div>Maths 3eme</div><div><br></div><div>le teorem</div><div>dans un triangle</div>'
+      + '<div><br></div><div>exemple</div>';
+    expect(htmlToMarkdown(html)).toBe('Maths 3eme\n\nle teorem\ndans un triangle\n\nexemple');
+  });
+
+  it('ne garde jamais plus d\'une ligne vide', () => {
+    expect(htmlToMarkdown('<p>a\n\n\n\nb</p>')).toBe('a\n\nb');
   });
 });

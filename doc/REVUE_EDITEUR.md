@@ -82,6 +82,7 @@ Sortie MD   : "Si x3 alors ok"
 - `markdownToHtml` met les formules `$...$` et `$$...$$` à l'abri par des marqueurs avant toute conversion, et l'italique suit la même règle que le rapport PDF de PromptoDYS_app : pas d'espace juste après l'étoile ouvrante ni juste avant la fermante, pas d'italique au milieu d'un mot. `2*3*4`, `a*b*c`, `2 * 3 * 4` et `$x*y*z$` restent tels quels.
 - `cleanIsolatedAsterisks` est remplacée par `cleanBlankLines`, qui ne touche plus aux `*`. Elle supprimait les étoiles « isolées » (`5 * 3` devenait `5  3`, `$a*b*c$` devenait `$a*bc$`) et laissait fuir un marqueur `__BOLD_n__` quand un gras était dans un italique (`*voir **page 3** ici*` devenait `*voir __BOLD_0__ ici*`) : c'est la source des marqueurs que Python remplace par `---`.
 - `isMarkdownContent` est supprimée. `readMarkdown` et `readDocumentData` s'en servaient pour deviner si le contenu était du Markdown ; dans l'éditeur visuel, le seul ouvert aux élèves, c'est toujours du HTML. Deux étoiles (`2*3*4`, ou une dans deux paragraphes différents) suffisaient à faire envoyer le HTML brut à Python, recopié ensuite dans la note d'origine. Le format se déduit maintenant de la vue seule (`viewMode === 'markdown'`).
+- Effet de bord corrigé dans la même branche : toutes les notes passent maintenant par `htmlToMarkdown`, qui supprimait les lignes vides avant toute conversion (`.replace(/\n\s*\n/g, '\n')`). Or un texte collé garde ses retours à la ligne dans le texte (`<p>a\n\nb</p>`, affiché grâce à `white-space: pre-wrap`) : une note collée perdait les lignes vides entre ses parties. Elles sont gardées, au plus une à la suite. Avant, une note collée ne les gardait que si `isMarkdownContent` faisait envoyer le HTML brut.
 
 Tests : `src/utils/markdownConverter.test.js`.
 
@@ -333,7 +334,7 @@ qui vide `../../PythonProjects/PromptoDYS/build_web/static/`, copie `build/` ded
 
 ### E23. Aucun test
 
-**Statut : en partie résolu** (branche `fix/math-asterisks`). `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules et `cleanBlankLines` (cas E2). Restent les cas E1, E3, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
+**Statut : en partie résolu** (branche `fix/math-asterisks`). `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2). Restent les cas E1, E3, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
 
 `react-scripts test` est disponible et jsdom est déjà installé. `markdownConverter.js` est une fonction pure : les cinq reproductions de cette revue (E1, E2, E3, E8, E17) sont déjà des cas de test, il suffit de les écrire en `expect(...)`. Dix tests protègent le cœur avant toute refonte.
 
