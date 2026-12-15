@@ -21,6 +21,7 @@ describe('markdownToHtml : les étoiles des calculs ne sont pas de l\'italique',
     ['2*3*4 = 24'],
     ['2 * 3 * 4 = 24'],
     ['x*2 puis y*3'],
+    ['café*crème*'],
   ])('garde %p tel quel', (markdown) => {
     expect(markdownToHtml(markdown)).toBe(`<div>${markdown}</div>`);
   });
@@ -40,5 +41,12 @@ describe('markdownToHtml : les formules restent intactes', () => {
     const html = markdownToHtml('L\'aire vaut $L*l$.\n\nUn *carré* a 4 côtés.');
     expect(html).toBe('<div>L\'aire vaut $L*l$.</div>\n<div>Un <em>carré</em> a 4 côtés.</div>');
   });
-});
 
+  it('échappe toujours les < et > d\'une formule', () => {
+    expect(markdownToHtml('$x<5$ et $y>3$')).toBe('<div>$x&lt;5$ et $y&gt;3$</div>');
+  });
+
+  it('garde une formule dans un titre', () => {
+    expect(markdownToHtml('### Aire : $L*l*h$')).toBe('<h3>Aire : $L*l*h$</h3>');
+  });
+});

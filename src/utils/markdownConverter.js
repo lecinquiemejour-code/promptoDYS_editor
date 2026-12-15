@@ -253,6 +253,14 @@ export const htmlToMarkdown = (html) => {
   return markdown;
 };
 
+// Formules MathJax : $$...$$ (sur plusieurs lignes possibles) puis $...$ (sur une ligne)
+const MATH_PATTERN = /\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g;
+
+// Italique *texte* : pas d'espace juste après l'étoile ouvrante ni juste avant la fermante (règle de Markdown),
+// et pas au milieu d'un mot. Ainsi 2*3*4, a*b*c et 2 * 3 * 4 gardent leurs étoiles. Même règle que le rapport PDF
+// de PromptoDYS_app (pdf_report._ITALIC_PATTERN). \p{L}\p{N} plutôt que \w, qui ignore les lettres accentuées.
+const ITALIC_PATTERN = /(?<![\p{L}\p{N}_*])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\p{L}\p{N}_*])/gu;
+
 /**
  * Convertit du Markdown en HTML
  * @param {string} markdown - Le contenu Markdown à convertir
@@ -269,11 +277,20 @@ export const markdownToHtml = (markdown) => {
     return marker;
   });
 
+  const mathMarkers = [];
+
   let html = tempMarkdown
     // Échapper les caractères HTML spéciaux SAUF pour les spans préservés
     .replace(/&(?!__SPAN_PRESERVE_)/g, '&amp;')
     .replace(/<(?!__SPAN_PRESERVE_)/g, '&lt;')
     .replace(/>(?!__SPAN_PRESERVE_)/g, '&gt;')
+
+    // Mettre les formules à l'abri, après l'échappement (x<5 reste x&lt;5) : rien ne doit les modifier
+    .replace(MATH_PATTERN, (match) => {
+      const marker = `__MATH_PRESERVE_${mathMarkers.length}__`;
+      mathMarkers.push(match);
+      return marker;
+    })
 
     // Titres H1-H6
     .replace(/^#{6}\s+(.+)$/gm, '<h6>$1</h6>')
@@ -312,7 +329,7 @@ export const markdownToHtml = (markdown) => {
 
     // Formatage gras et italique
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(ITALIC_PATTERN, '<em>$1</em>')
 
     // TRAITER LES LISTES AVANT LA CONVERSION \n -> <br>
 
@@ -431,7 +448,12 @@ export const markdownToHtml = (markdown) => {
 
     // Nettoyer les lignes vides multiples
     .replace(/\n{2,}/g, '\n')
-    .replace(/^\n+|\n+$/g, '');
+    .replace(/^\n+|\n+$/g, '')
+
+    // Restaurer les formules en dernier, telles quelles
+    .replace(/__MATH_PRESERVE_(\d+)__/g, (match, index) => {
+      return mathMarkers[parseInt(index)] || '';
+    });
 
   return html;
 };
