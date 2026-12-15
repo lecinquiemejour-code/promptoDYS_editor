@@ -256,10 +256,13 @@ export const htmlToMarkdown = (html) => {
 // Formules MathJax : $$...$$ (sur plusieurs lignes possibles) puis $...$ (sur une ligne)
 const MATH_PATTERN = /\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g;
 
-// Italique *texte* : pas d'espace juste après l'étoile ouvrante ni juste avant la fermante (règle de Markdown),
-// et pas au milieu d'un mot. Ainsi 2*3*4, a*b*c et 2 * 3 * 4 gardent leurs étoiles. Même règle que le rapport PDF
-// de PromptoDYS_app (pdf_report._ITALIC_PATTERN). \p{L}\p{N} plutôt que \w, qui ignore les lettres accentuées.
-const ITALIC_PATTERN = /(?<![\p{L}\p{N}_*])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\p{L}\p{N}_*])/gu;
+// Gras **texte** et italique *texte* : pas d'espace juste après les étoiles ouvrantes ni juste avant les fermantes
+// (règle de Markdown), et pas au milieu d'un mot. Ainsi 2*3*4, a*b*c, 2 * 3 * 4 et 2**3 gardent leurs étoiles.
+// L'italique ne commence pas non plus juste après ) et ne finit pas juste avant ( : (x+1)*(x+2)*(x+3) est un produit.
+// Même règle que le rapport PDF de PromptoDYS_app (pdf_report._BOLD_PATTERN et _ITALIC_PATTERN).
+// \p{L}\p{N} plutôt que \w, qui ignore les lettres accentuées.
+const BOLD_PATTERN = /(?<![\p{L}\p{N}_*])\*\*(?![\s*])([^*\n]+?)(?<![\s*])\*\*(?![\p{L}\p{N}_*])/gu;
+const ITALIC_PATTERN = /(?<![\p{L}\p{N}_*)])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\p{L}\p{N}_*(])/gu;
 
 /**
  * Convertit du Markdown en HTML
@@ -328,7 +331,7 @@ export const markdownToHtml = (markdown) => {
     .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<p class="image-line" style="display: block; margin: 1em 0; text-align: left;"><img src="$2" alt="$1" style="max-width: 100%; height: auto; display: block;" /></p>')
 
     // Formatage gras et italique
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(BOLD_PATTERN, '<strong>$1</strong>')
     .replace(ITALIC_PATTERN, '<em>$1</em>')
 
     // TRAITER LES LISTES AVANT LA CONVERSION \n -> <br>

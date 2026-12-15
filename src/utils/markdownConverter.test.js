@@ -10,6 +10,10 @@ describe('markdownToHtml : italique', () => {
     expect(markdownToHtml('(*relue*).')).toBe('<div>(<em>relue</em>).</div>');
   });
 
+  it('met en italique une parenthèse entière', () => {
+    expect(markdownToHtml('voir *(remarque)* ici')).toBe('<div>voir <em>(remarque)</em> ici</div>');
+  });
+
   it('gère le gras et l\'italique ensemble', () => {
     expect(markdownToHtml('**gras** et *italique*')).toBe('<div><strong>gras</strong> et <em>italique</em></div>');
   });
@@ -22,8 +26,24 @@ describe('markdownToHtml : les étoiles des calculs ne sont pas de l\'italique',
     ['2 * 3 * 4 = 24'],
     ['x*2 puis y*3'],
     ['café*crème*'],
+    ['(x+1)*(x+2)*(x+3) on develope'],
+    ['(a+b)*c*(a-b)'],
   ])('garde %p tel quel', (markdown) => {
     expect(markdownToHtml(markdown)).toBe(`<div>${markdown}</div>`);
+  });
+});
+
+describe('markdownToHtml : les étoiles des puissances ne sont pas du gras', () => {
+  it.each([
+    ['2**3 = 8 et 3**2 = 9'],
+    ['2 ** 3 = 8 et 3 ** 2 = 9'],
+  ])('garde %p tel quel', (markdown) => {
+    expect(markdownToHtml(markdown)).toBe(`<div>${markdown}</div>`);
+  });
+
+  it('garde le gras collé à une ponctuation', () => {
+    expect(markdownToHtml('(**1. Les définitions**)')).toBe('<div>(<strong>1. Les définitions</strong>)</div>');
+    expect(markdownToHtml('l\'**hypoténuse** :')).toBe('<div>l\'<strong>hypoténuse</strong> :</div>');
   });
 });
 
