@@ -1,6 +1,8 @@
 // Tests du convertisseur Markdown ↔ HTML (constat E2 de doc/REVUE_EDITEUR.md)
 import { cleanBlankLines, htmlToMarkdown, markdownToHtml } from './markdownConverter';
 
+const UL = '<ul style="padding-left: 2.5em;">';
+
 describe('markdownToHtml : italique', () => {
   it('met en italique un mot entre étoiles', () => {
     expect(markdownToHtml('un *mot* ici')).toBe('<div>un <em>mot</em> ici</div>');
@@ -101,10 +103,14 @@ describe('htmlToMarkdown : lignes vides', () => {
   it('ne garde jamais plus d\'une ligne vide', () => {
     expect(htmlToMarkdown('<p>a\n\n\n\nb</p>')).toBe('a\n\nb');
   });
+
+  it('garde la ligne vide entre deux <div> séparées par un retour à la ligne (note de Gemini ouverte)', () => {
+    const html = '<div>Texte un.</div>\n<div>---</div>\n<div>Texte deux.</div>';
+    expect(htmlToMarkdown(html)).toBe('Texte un.\n\n---\n\nTexte deux.');
+  });
 });
 
 describe('markdownToHtml : puces', () => {
-  const UL = '<ul style="padding-left: 2.5em;">';
 
   it.each([
     ['- pomme\n- poire'],
@@ -136,7 +142,38 @@ describe('markdownToHtml : puces', () => {
   });
 });
 
+describe('markdownToHtml : texte autour d\'une liste ou d\'un titre', () => {
+  it('met dans une <div> l\'explication sous une puce, séparée du --- suivant', () => {
+    expect(markdownToHtml('* Réciproque :\nSi A, alors B.\n\n---'))
+      .toBe(`${UL}<li>Réciproque :</li></ul><div>Si A, alors B.</div>\n<div>---</div>`);
+  });
+
+  it('regroupe dans une seule <div> les lignes de texte qui se suivent', () => {
+    expect(markdownToHtml('* Exemple :\n$a = 1$\n$b = 2$'))
+      .toBe(`${UL}<li>Exemple :</li></ul><div>$a = 1$<br>$b = 2$</div>`);
+  });
+
+  it('met dans une <div> la phrase collée avant une liste', () => {
+    expect(markdownToHtml('Intro :\n* a\n* b')).toBe(`<div>Intro :</div>${UL}<li>a</li><li>b</li></ul>`);
+  });
+
+  it('met dans une <div> le texte collé sous un titre', () => {
+    expect(markdownToHtml('### Titre\nTexte sous le titre.')).toBe('<h3>Titre</h3><div>Texte sous le titre.</div>');
+  });
+});
+
 describe('aller-retour Markdown → HTML → Markdown', () => {
+  it('rouvre une note de Gemini sauvegardée avec la même mise en page', () => {
+    const markdown = '**1. Le théorème de Pythagore**\n\n'
+      + '* Définition de l\'hypoténuse :\nL\'hypoténuse est le côté le plus grand.\n\n'
+      + '* La réciproque :\nSi $BC^2 = AB^2 + AC^2$, alors le triangle est rectangle.\n\n'
+      + '---\n\n**2. Les puissances**\n\n* Autres exemples :\n$2^3 = 8$\n$3^2 = 9$\n\n---';
+    const html = markdownToHtml(markdown);
+    const saved = htmlToMarkdown(html);
+    expect(saved).toContain('rectangle.\n\n---\n\n**2. Les puissances**');
+    expect(markdownToHtml(saved)).toBe(html);
+  });
+
   it('garde les lignes vides autour des listes, même après plusieurs passages', () => {
     const markdown = '**1. Le théorème**\n\n- Définition : le côté.\n- Propriété : $BC^2$.\n\n1. un\n2. deux\n\nFin.';
     const once = htmlToMarkdown(markdownToHtml(markdown));
