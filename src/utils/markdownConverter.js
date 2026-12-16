@@ -490,6 +490,11 @@ export const markdownToHtml = (markdown) => {
     .replace(/(<\/(?:ul|ol|h[1-6])>)\s*<br>/g, '$1')
     .replace(/(<\/(?:ul|ol|h[1-6])>)\s*\n/g, '$1')
 
+    // Le trait se colle à ses voisins : sa marge (Editor.js) fait seule l'écart, le même au-dessus et au-dessous.
+    // Avec les retours à la ligne, il y avait une ligne vide au-dessus d'un trait sous un paragraphe, mais aucune
+    // sous une liste ou un titre (le retour à la ligne qui les suit est enlevé juste au-dessus)
+    .replace(/\s*<hr>\s*/g, '<hr>')
+
     // Nettoyer les lignes vides multiples
     .replace(/\n{2,}/g, '\n')
     .replace(/^\n+|\n+$/g, '')

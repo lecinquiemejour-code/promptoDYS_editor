@@ -244,7 +244,7 @@ Testé sur la fonction réelle (état de la revue) :
 
 | Syntaxe | Résultat actuel |
 |---|---|
-| `---` (séparateur, imposé par le prompt) | ✅ Résolu : `markdownToHtml` fait un `<hr>` d'une ligne de trois `-`, `*` ou `_` ou plus (règle de Markdown), `htmlToMarkdown` le remet en `---` entouré de lignes vides (avant, la suppression des balises inconnues l'aurait effacé), et `Editor.js` le dessine de la couleur du texte |
+| `---` (séparateur, imposé par le prompt) | ✅ Résolu : `markdownToHtml` fait un `<hr>` d'une ligne de trois `-`, `*` ou `_` ou plus (règle de Markdown), `htmlToMarkdown` le remet en `---` entouré de lignes vides (avant, la suppression des balises inconnues l'aurait effacé), et `Editor.js` le dessine de la couleur du texte. Le trait est collé à ses voisins et sa marge vaut une ligne : l'écart est le même sous une liste, un titre ou un paragraphe |
 | `[texte](url)` (lien) | Affiché en texte brut avec les crochets |
 | `* item` (puce) | Voir E3 (résolu) |
 | Listes imbriquées | Aplaties |

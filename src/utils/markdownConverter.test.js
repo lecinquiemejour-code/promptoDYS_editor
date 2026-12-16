@@ -145,7 +145,7 @@ describe('markdownToHtml : puces', () => {
 describe('markdownToHtml : texte autour d\'une liste ou d\'un titre', () => {
   it('met dans une <div> l\'explication sous une puce, séparée du --- suivant', () => {
     expect(markdownToHtml('* Réciproque :\nSi A, alors B.\n\n---'))
-      .toBe(`${UL}<li>Réciproque :</li></ul><div>Si A, alors B.</div>\n<hr>`);
+      .toBe(`${UL}<li>Réciproque :</li></ul><div>Si A, alors B.</div><hr>`);
   });
 
   it('regroupe dans une seule <div> les lignes de texte qui se suivent', () => {
@@ -163,8 +163,13 @@ describe('markdownToHtml : texte autour d\'une liste ou d\'un titre', () => {
 });
 
 describe('séparateur ---', () => {
-  it('fait un trait du --- seul sur sa ligne, en gardant les lignes vides autour', () => {
-    expect(markdownToHtml('Texte un.\n\n---\n\nTexte deux.')).toBe('<div>Texte un.</div>\n<hr>\n<div>Texte deux.</div>');
+  it('fait un trait du --- seul sur sa ligne', () => {
+    expect(markdownToHtml('Texte un.\n\n---\n\nTexte deux.')).toBe('<div>Texte un.</div><hr><div>Texte deux.</div>');
+  });
+
+  it('colle le trait à ses voisins, quels qu\'ils soient : sa marge fait seule l\'écart, le même partout', () => {
+    expect(markdownToHtml('- a\n\n---\n\n### Titre')).toBe(`${UL}<li>a</li></ul><hr><h3>Titre</h3>`);
+    expect(markdownToHtml('### Titre\n\n---\n\n1. un')).toBe('<h3>Titre</h3><hr><ol style="padding-left: 2.5em;"><li>un</li></ol>');
   });
 
   it.each([
@@ -197,7 +202,7 @@ describe('aller-retour Markdown → HTML → Markdown', () => {
       + '* La réciproque :\nSi $BC^2 = AB^2 + AC^2$, alors le triangle est rectangle.\n\n'
       + '---\n\n**2. Les puissances**\n\n* Autres exemples :\n$2^3 = 8$\n$3^2 = 9$\n\n---';
     const html = markdownToHtml(markdown);
-    expect(html).toContain('rectangle.</div>\n<hr>\n<div><strong>2. Les puissances</strong></div>');
+    expect(html).toContain('rectangle.</div><hr><div><strong>2. Les puissances</strong></div>');
     const saved = htmlToMarkdown(html);
     expect(saved).toContain('rectangle.\n\n---\n\n**2. Les puissances**');
     expect(markdownToHtml(saved)).toBe(html);
