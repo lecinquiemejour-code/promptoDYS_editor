@@ -6,7 +6,7 @@
 >
 > **Aucune modification de code n'a été faite.** Ce document est un constat et un plan ; chaque correction attend un GO.
 >
-> **Mise à jour du 16/12/2026.** Résolus : E2, E3. En partie : E23 (premiers tests du convertisseur).
+> **Mise à jour du 16/12/2026.** Résolus : E2, E3. En partie : E17 (séparateur `---`), E23 (premiers tests du convertisseur).
 
 ---
 
@@ -238,11 +238,13 @@ Ce n'est pas un bug fonctionnel, mais c'est du travail inutile et une source de 
 
 ### E17. Le convertisseur Markdown ignore plusieurs syntaxes que Gemini produit
 
-Testé sur la fonction réelle :
+**Statut : en partie résolu** (16/12/2026). Le séparateur `---` est un trait. Restent les listes imbriquées : Gemini les écrit avec un retrait de quatre espaces (`*   **Exemples :**` puis `    *   Le charbon fossile`), le prompt les demandant « sur plusieurs niveaux si nécessaire ». Les liens, blocs de code, titres sur plusieurs lignes et alt avec `"` n'apparaissent pas dans ce que Gemini produit avec le prompt actuel.
+
+Testé sur la fonction réelle (état de la revue) :
 
 | Syntaxe | Résultat actuel |
 |---|---|
-| `---` (séparateur, imposé par le prompt) | Affiché en texte brut `<div>---</div>`, pas de `<hr>` |
+| `---` (séparateur, imposé par le prompt) | ✅ Résolu : `markdownToHtml` fait un `<hr>` d'une ligne de trois `-`, `*` ou `_` ou plus (règle de Markdown), `htmlToMarkdown` le remet en `---` entouré de lignes vides (avant, la suppression des balises inconnues l'aurait effacé), et `Editor.js` le dessine de la couleur du texte. Le trait est collé à ses voisins et sa marge vaut une ligne : l'écart est le même sous une liste, un titre ou un paragraphe |
 | `[texte](url)` (lien) | Affiché en texte brut avec les crochets |
 | `* item` (puce) | Voir E3 (résolu) |
 | Listes imbriquées | Aplaties |
@@ -250,7 +252,7 @@ Testé sur la fonction réelle :
 | `<h2>` sur plusieurs lignes | La regex sans drapeau `s` ne matche pas |
 | Alt d'image contenant un `"` | Casse l'attribut `alt="..."` |
 
-Le séparateur `---` mérite une décision : soit on le rend en `<hr>` dans l'éditeur, soit on l'enlève du prompt. Aujourd'hui l'élève voit trois tirets.
+Le séparateur `---` méritait une décision : le rendre en `<hr>` dans l'éditeur ou l'enlever du prompt. Il est rendu en trait, comme dans le rapport PDF.
 
 L'aller-retour sur le cas nominal du prompt (titre coloré `### <span>...</span>`) est, lui, correct.
 
@@ -344,7 +346,7 @@ qui vide `../../PythonProjects/PromptoDYS/build_web/static/`, copie `build/` ded
 
 ### E23. Aucun test
 
-**Statut : en partie résolu**. `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces, le texte autour des listes et l'aller-retour des listes et des paragraphes (cas E3). Restent les cas E1, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
+**Statut : en partie résolu**. `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces, le texte autour des listes et l'aller-retour des listes et des paragraphes (cas E3), le séparateur `---` (cas E17). Restent les cas E1, E8 et les listes imbriquées de E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
 
 `react-scripts test` est disponible et jsdom est déjà installé. `markdownConverter.js` est une fonction pure : les cinq reproductions de cette revue (E1, E2, E3, E8, E17) sont déjà des cas de test, il suffit de les écrire en `expect(...)`. Dix tests protègent le cœur avant toute refonte.
 
@@ -459,7 +461,7 @@ Chaque lot est un commit. Chaque étape attend un GO et s'accompagne d'une mise 
 | E9 | 🟠 Important | 12 classes Tailwind absentes, modales et boutons dégradés | Oui | Faible | 2 |
 | E10 | 🟠 Important | Lexend non chargée depuis les fichiers livrés | Oui | Trivial | 2 |
 | E11 | 🟠 Important | Polices MathJax absentes du build | À confirmer | Faible | 2 |
-| E17 | 🟠 Important | `---`, liens, listes imbriquées non gérés | Oui | Moyen | 3 |
+| E17 | 🟠 Important | `---` (✅ résolu), liens, listes imbriquées non gérés | Oui | Moyen | 3 |
 | E18 | 🟡 Mineur | Images ré-encodées en PNG via le pont Python | Lecture | Faible | 2 |
 | E12 | 🟡 Mineur | Échap inopérant dans la modale (`onKeyPress`) | Lecture | Trivial | 2 |
 | E13 | 🟡 Mineur | Composants de 1 854 et 2 089 lignes | Mesuré | Moyen | 4 |

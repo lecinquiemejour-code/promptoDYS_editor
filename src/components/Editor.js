@@ -1466,7 +1466,15 @@ const Editor = forwardRef(({
             .editor-content li {
               margin: 0.25em 0;
             }
-            
+            /* Séparateur --- : un trait de la couleur du texte. La marge vaut une ligne vide et suit l'interligne
+               réglé par l'élève ; collée à celle d'une liste ou d'un titre, c'est la plus grande des deux qui compte,
+               donc l'écart est le même quel que soit le voisin */
+            .editor-content hr {
+              border: none;
+              border-top: 2px solid var(--dys-text-color);
+              margin: calc(var(--dys-line-height) * 1em) 0;
+            }
+
             /* Styles pour images redimensionnables */
             .editor-content img {
               max-width: 100%;

@@ -194,6 +194,10 @@ export const htmlToMarkdown = (html) => {
     // Sauts de ligne
     .replace(/<br\s*\/?>/gi, '\n')
 
+    // Séparateur : entouré d'une ligne vide, sans quoi le texte collé au-dessus en ferait un titre en Markdown.
+    // Sans cette ligne, la suppression des balises inconnues plus bas le faisait disparaître à la sauvegarde
+    .replace(/<hr[^>]*>/gi, '\n\n---\n\n')
+
     // Traiter les listes dans l'ordre de priorité : OL alphabétiques -> OL numériques -> UL puces
     // Chaque liste est entourée d'une ligne vide : sinon, au passage suivant par markdownToHtml, le paragraphe
     // d'avant se colle à la première puce (« **Titre**- Définition »). Les lignes vides en trop sont réduites à la fin.
@@ -270,6 +274,9 @@ const MATH_PATTERN = /\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g;
 const BOLD_PATTERN = /(?<![\p{L}\p{N}_*])\*\*(?![\s*])([^*\n]+?)(?<![\s*])\*\*(?![\p{L}\p{N}_*])/gu;
 const ITALIC_PATTERN = /(?<![\p{L}\p{N}_*)])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\p{L}\p{N}_*(])/gu;
 
+// Séparateur : une ligne faite seulement d'au moins trois -, * ou _ (le même caractère), espaces permis (règle de Markdown)
+const HORIZONTAL_RULE_PATTERN = /^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/gm;
+
 /**
  * Convertit du Markdown en HTML
  * @param {string} markdown - Le contenu Markdown à convertir
@@ -335,6 +342,10 @@ export const markdownToHtml = (markdown) => {
     })
     // Images sans dimensions (fallback)
     .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<p class="image-line" style="display: block; margin: 1em 0; text-align: left;"><img src="$2" alt="$1" style="max-width: 100%; height: auto; display: block;" /></p>')
+
+    // Séparateur (imposé par le prompt entre deux blocs) : un trait au lieu de trois tirets. Avant les puces,
+    // car « - - - » en serait une
+    .replace(HORIZONTAL_RULE_PATTERN, '<hr>')
 
     // Formatage gras et italique
     .replace(BOLD_PATTERN, '<strong>$1</strong>')
@@ -431,8 +442,8 @@ export const markdownToHtml = (markdown) => {
       // Bloc qui contient un titre ou une liste : ces lignes restent telles quelles, et le texte autour (explication
       // sous une puce, phrase avant une liste ou sous un titre) devient une <div> comme les autres paragraphes.
       // Laissé nu, ce texte n'avait pas d'espacement : le \n qui le suivait finissait sa ligne au lieu de s'afficher
-      // comme une ligne vide (pre-wrap), et le --- suivant se collait à lui
-      if (/<(?:h[1-6]|ul|ol)[ >]/.test(block)) {
+      // comme une ligne vide (pre-wrap), et le --- suivant se collait à lui. Même traitement pour un séparateur
+      if (/<(?:h[1-6]|ul|ol|hr)[ >]/.test(block)) {
         const parts = [];
         let textLines = [];
         const flushText = () => {
@@ -444,7 +455,7 @@ export const markdownToHtml = (markdown) => {
         for (const rawLine of block.split('\n')) {
           const line = rawLine.trim();
           if (!line) continue;
-          if (/^<(?:h[1-6]|ul|ol|p)[ >]/.test(line)) {
+          if (/^<(?:h[1-6]|ul|ol|p|hr)[ >]/.test(line)) {
             flushText();
             parts.push(line);
           } else {
@@ -478,6 +489,11 @@ export const markdownToHtml = (markdown) => {
     // Nettoyer les <br> et espaces indésirables après les balises de bloc
     .replace(/(<\/(?:ul|ol|h[1-6])>)\s*<br>/g, '$1')
     .replace(/(<\/(?:ul|ol|h[1-6])>)\s*\n/g, '$1')
+
+    // Le trait se colle à ses voisins : sa marge (Editor.js) fait seule l'écart, le même au-dessus et au-dessous.
+    // Avec les retours à la ligne, il y avait une ligne vide au-dessus d'un trait sous un paragraphe, mais aucune
+    // sous une liste ou un titre (le retour à la ligne qui les suit est enlevé juste au-dessus)
+    .replace(/\s*<hr>\s*/g, '<hr>')
 
     // Nettoyer les lignes vides multiples
     .replace(/\n{2,}/g, '\n')
