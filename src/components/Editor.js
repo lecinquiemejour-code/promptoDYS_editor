@@ -1450,13 +1450,15 @@ const Editor = forwardRef(({
             .editor-content p {
               margin: 0.5em 0;
             }
+            /* Pas de marge verticale : l'écart autour d'une liste est la ligne vide du Markdown (pre-wrap), le même
+               au-dessus et au-dessous ; sans ligne vide, le texte touche la liste. Une marge s'y ajoutait au-dessus */
             .editor-content ul {
-              margin: 0.5em 0;
+              margin: 0;
               padding-left: 2em;
               list-style-type: disc;
             }
             .editor-content ol {
-              margin: 0.5em 0;
+              margin: 0;
               padding-left: 2em;
               list-style-type: decimal;
             }
@@ -1467,7 +1469,7 @@ const Editor = forwardRef(({
               margin: 0.25em 0;
             }
             /* Séparateur --- : un trait de la couleur du texte. La marge vaut une ligne vide et suit l'interligne
-               réglé par l'élève ; collée à celle d'une liste ou d'un titre, c'est la plus grande des deux qui compte,
+               réglé par l'élève ; collée à celle d'un titre, c'est la plus grande des deux qui compte,
                donc l'écart est le même quel que soit le voisin */
             .editor-content hr {
               border: none;

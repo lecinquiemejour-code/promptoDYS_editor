@@ -130,7 +130,7 @@ describe('markdownToHtml : puces', () => {
   });
 
   it('fait deux listes de deux listes séparées par une ligne vide', () => {
-    expect(markdownToHtml('- a\n- b\n\n- c')).toBe(`${UL}<li>a</li><li>b</li></ul>${UL}<li>c</li></ul>`);
+    expect(markdownToHtml('- a\n- b\n\n- c')).toBe(`${UL}<li>a</li><li>b</li></ul>\n${UL}<li>c</li></ul>`);
   });
 
   it.each([
@@ -159,6 +159,34 @@ describe('markdownToHtml : texte autour d\'une liste ou d\'un titre', () => {
 
   it('met dans une <div> le texte collé sous un titre', () => {
     expect(markdownToHtml('### Titre\nTexte sous le titre.')).toBe('<h3>Titre</h3><div>Texte sous le titre.</div>');
+  });
+});
+
+describe('ligne vide autour d\'une liste', () => {
+  it('garde à l\'ouverture la ligne vide sous une liste (affichée par pre-wrap), comme celle au-dessus', () => {
+    expect(markdownToHtml('Avant :\n\n- a\n- b\n\nAprès.'))
+      .toBe(`<div>Avant :</div>\n${UL}<li>a</li><li>b</li></ul>\n<div>Après.</div>`);
+  });
+
+  it('colle à la liste le texte qui la touche dans le Markdown', () => {
+    expect(markdownToHtml('Avant :\n- a\n- b\nAprès.'))
+      .toBe(`<div>Avant :</div>${UL}<li>a</li><li>b</li></ul><div>Après.</div>`);
+  });
+
+  it('remet à la sauvegarde la ligne vide de chaque côté d\'une liste, et seulement là où il y en avait une', () => {
+    expect(htmlToMarkdown('<div>Avant :</div>\n<ul><li>a</li></ul>\n<div>Après.</div>')).toBe('Avant :\n\n- a\n\nAprès.');
+    expect(htmlToMarkdown('<div>Avant :</div><ul><li>a</li></ul><div>Après.</div>')).toBe('Avant :\n- a\nAprès.');
+    expect(htmlToMarkdown('<div>Avant :</div><ol><li>un</li></ol>\n<div>Après.</div>')).toBe('Avant :\n1. un\n\nAprès.');
+  });
+
+  it('garde la ligne vide qui suit un bloc sur plusieurs lignes (formule $$)', () => {
+    expect(htmlToMarkdown('<div>$$\nx = 1\n$$</div>\n<div>Fin.</div>\n<ul><li>a</li></ul>')).toBe('$$\nx = 1\n$$\n\nFin.\n\n- a');
+    const markdown = '$$\nA = \\pi r^2\n$$\n\nFin.\n\n- a\n- b';
+    expect(htmlToMarkdown(markdownToHtml(markdown))).toBe(markdown);
+  });
+
+  it('commence toujours une liste sur une nouvelle ligne à la sauvegarde', () => {
+    expect(htmlToMarkdown('<strong>Titre</strong><ul><li>Définition</li></ul>')).toBe('**Titre**\n- Définition');
   });
 });
 
@@ -206,6 +234,13 @@ describe('aller-retour Markdown → HTML → Markdown', () => {
     const saved = htmlToMarkdown(html);
     expect(saved).toContain('rectangle.\n\n---\n\n**2. Les puissances**');
     expect(markdownToHtml(saved)).toBe(html);
+  });
+
+  it('rouvre une liste précédée d\'un texte collé et suivie d\'une ligne vide comme à la première ouverture', () => {
+    const markdown = '- Formule : $BC^2 = AB^2 + AC^2$.\n\nExemple d\'application :\n- On a $AB = 3$.\n- $BC = 5$\n\n'
+      + 'La réciproque du théorème :\n- Si $BC^2 = AB^2 + AC^2$, alors le triangle est rectangle.\n\n---\n\n**2. Les puissances**';
+    const html = markdownToHtml(markdown);
+    expect(htmlToMarkdown(html)).toBe(markdown);
   });
 
   it('garde les lignes vides autour des listes, même après plusieurs passages', () => {
