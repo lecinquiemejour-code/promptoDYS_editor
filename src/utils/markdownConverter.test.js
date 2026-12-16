@@ -145,7 +145,7 @@ describe('markdownToHtml : puces', () => {
 describe('markdownToHtml : texte autour d\'une liste ou d\'un titre', () => {
   it('met dans une <div> l\'explication sous une puce, séparée du --- suivant', () => {
     expect(markdownToHtml('* Réciproque :\nSi A, alors B.\n\n---'))
-      .toBe(`${UL}<li>Réciproque :</li></ul><div>Si A, alors B.</div>\n<div>---</div>`);
+      .toBe(`${UL}<li>Réciproque :</li></ul><div>Si A, alors B.</div>\n<hr>`);
   });
 
   it('regroupe dans une seule <div> les lignes de texte qui se suivent', () => {
@@ -162,6 +162,34 @@ describe('markdownToHtml : texte autour d\'une liste ou d\'un titre', () => {
   });
 });
 
+describe('séparateur ---', () => {
+  it('fait un trait du --- seul sur sa ligne, en gardant les lignes vides autour', () => {
+    expect(markdownToHtml('Texte un.\n\n---\n\nTexte deux.')).toBe('<div>Texte un.</div>\n<hr>\n<div>Texte deux.</div>');
+  });
+
+  it.each([
+    ['***'],
+    ['___'],
+    ['- - -'],
+    ['-----'],
+  ])('fait aussi un trait de %p', (markdown) => {
+    expect(markdownToHtml(markdown)).toBe('<hr>');
+  });
+
+  it.each([
+    ['-- deux tirets'],
+    ['--- au début d\'une phrase'],
+    ['$a --- b$'],
+  ])('ne fait pas de trait de %p', (markdown) => {
+    expect(markdownToHtml(markdown)).not.toContain('<hr');
+  });
+
+  it('remet un --- entouré de lignes vides à la sauvegarde', () => {
+    expect(htmlToMarkdown('<div>Texte un.</div>\n<hr>\n<div>Texte deux.</div>')).toBe('Texte un.\n\n---\n\nTexte deux.');
+    expect(htmlToMarkdown('<div>Texte un.</div><hr><div>Texte deux.</div>')).toBe('Texte un.\n\n---\n\nTexte deux.');
+  });
+});
+
 describe('aller-retour Markdown → HTML → Markdown', () => {
   it('rouvre une note de Gemini sauvegardée avec la même mise en page', () => {
     const markdown = '**1. Le théorème de Pythagore**\n\n'
@@ -169,6 +197,7 @@ describe('aller-retour Markdown → HTML → Markdown', () => {
       + '* La réciproque :\nSi $BC^2 = AB^2 + AC^2$, alors le triangle est rectangle.\n\n'
       + '---\n\n**2. Les puissances**\n\n* Autres exemples :\n$2^3 = 8$\n$3^2 = 9$\n\n---';
     const html = markdownToHtml(markdown);
+    expect(html).toContain('rectangle.</div>\n<hr>\n<div><strong>2. Les puissances</strong></div>');
     const saved = htmlToMarkdown(html);
     expect(saved).toContain('rectangle.\n\n---\n\n**2. Les puissances**');
     expect(markdownToHtml(saved)).toBe(html);

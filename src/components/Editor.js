@@ -1466,7 +1466,13 @@ const Editor = forwardRef(({
             .editor-content li {
               margin: 0.25em 0;
             }
-            
+            /* Séparateur --- : un trait de la couleur du texte, les lignes vides autour donnent l'espacement */
+            .editor-content hr {
+              border: none;
+              border-top: 2px solid var(--dys-text-color);
+              margin: 0.25em 0;
+            }
+
             /* Styles pour images redimensionnables */
             .editor-content img {
               max-width: 100%;
