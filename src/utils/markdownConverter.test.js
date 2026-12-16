@@ -190,6 +190,80 @@ describe('ligne vide autour d\'une liste', () => {
   });
 });
 
+describe('sous-listes', () => {
+  const OL = '<ol style="padding-left: 2.5em;">';
+
+  it('ouvre une sous-liste en retrait de 2 espaces dans l\'élément du dessus (réponse de Gemini)', () => {
+    const markdown = '- Exemples avec des puissances de 10 :\n  - $10^3 = 1000$\n  - $10^6 = 1000000$\n'
+      + '- Autres exemples :\n  - $2^3 = 8$\n'
+      + '- Division : $a^m / a^n = a^{m-n}$\n  - Exemple : $5^4 / 5^2 = 5^2$';
+    expect(markdownToHtml(markdown)).toBe(
+      `${UL}<li>Exemples avec des puissances de 10 :${UL}<li>$10^3 = 1000$</li><li>$10^6 = 1000000$</li></ul></li>`
+      + `<li>Autres exemples :${UL}<li>$2^3 = 8$</li></ul></li>`
+      + `<li>Division : $a^m / a^n = a^{m-n}$${UL}<li>Exemple : $5^4 / 5^2 = 5^2$</li></ul></li></ul>`);
+  });
+
+  it('ouvre une sous-liste en retrait de 4 espaces, puces * de Gemini', () => {
+    expect(markdownToHtml('*   **Exemples :**\n    *   Le charbon fossile\n    *   Le pétrole\n*   Suite'))
+      .toBe(`${UL}<li><strong>Exemples :</strong>${UL}<li>Le charbon fossile</li><li>Le pétrole</li></ul></li><li>Suite</li></ul>`);
+  });
+
+  it('compte une tabulation comme un retrait', () => {
+    expect(markdownToHtml('- a\n\t- b')).toBe(`${UL}<li>a${UL}<li>b</li></ul></li></ul>`);
+  });
+
+  it('met des puces sous un élément numéroté, et la numérotation continue après', () => {
+    expect(markdownToHtml('1. Multiplication\n2. Division\n   - Exemple : 2\n3. Puissance'))
+      .toBe(`${OL}<li>Multiplication</li><li>Division${UL}<li>Exemple : 2</li></ul></li><li>Puissance</li></ol>`);
+  });
+
+  it('garde le numéro de départ d\'une sous-liste numérotée', () => {
+    expect(markdownToHtml('- a\n  3. trois\n  4. quatre'))
+      .toBe(`${UL}<li>a<ol style="padding-left: 2.5em;" start="3"><li>trois</li><li>quatre</li></ol></li></ul>`);
+  });
+
+  it('revient d\'un coup du troisième niveau au premier', () => {
+    expect(markdownToHtml('- a\n  - b\n    - c\n- d'))
+      .toBe(`${UL}<li>a${UL}<li>b${UL}<li>c</li></ul></li></ul></li><li>d</li></ul>`);
+  });
+
+  it('met au même niveau une ligne revenue entre deux retraits', () => {
+    expect(markdownToHtml('- a\n    - b\n  - c')).toBe(`${UL}<li>a${UL}<li>b</li><li>c</li></ul></li></ul>`);
+  });
+
+  it('enregistre une sous-liste avec 4 espaces de retrait par niveau', () => {
+    expect(htmlToMarkdown('<ul><li>A<ul><li>a1</li><li>a2</li></ul></li><li>B</li></ul>'))
+      .toBe('- A\n    - a1\n    - a2\n- B');
+  });
+
+  it('enregistre des puces sous un élément numéroté sans coller leur texte ni perdre la suite', () => {
+    expect(htmlToMarkdown('<ol><li>Division<ul><li>Exemple</li></ul></li><li>Autre</li></ol>'))
+      .toBe('1. Division\n    - Exemple\n2. Autre');
+  });
+
+  it('enregistre une sous-liste placée à côté de l\'élément et non dedans (forme produite par Chrome)', () => {
+    expect(htmlToMarkdown('<ul><li>A</li><ul><li>a1</li></ul><li>B</li></ul>')).toBe('- A\n    - a1\n- B');
+  });
+
+  it('enregistre une sous-liste à lettres sous une liste numérotée qui ne commence pas à 1', () => {
+    expect(htmlToMarkdown('<ol start="3"><li>x<ol style="list-style-type: lower-alpha;"><li>p</li><li>q</li></ol></li></ol>'))
+      .toBe('3. x\n    a. p\n    b. q');
+  });
+
+  it('rouvre une note sauvegardée avec ses sous-listes', () => {
+    const markdown = '**2. Les puissances**\n- Exemples :\n    - $10^3 = 1000$\n- Division\n    1. Exemple : 2\n        - détail\n\nFin.';
+    const html = markdownToHtml(markdown);
+    expect(htmlToMarkdown(html)).toBe(markdown);
+  });
+
+  it('enregistre avec 4 espaces une sous-liste ouverte avec 2, sans changer son affichage', () => {
+    const html = markdownToHtml('- Autres exemples :\n  - $2^3 = 8$\n- Fin');
+    const saved = htmlToMarkdown(html);
+    expect(saved).toBe('- Autres exemples :\n    - $2^3 = 8$\n- Fin');
+    expect(markdownToHtml(saved)).toBe(html);
+  });
+});
+
 describe('séparateur ---', () => {
   it('fait un trait du --- seul sur sa ligne', () => {
     expect(markdownToHtml('Texte un.\n\n---\n\nTexte deux.')).toBe('<div>Texte un.</div><hr><div>Texte deux.</div>');

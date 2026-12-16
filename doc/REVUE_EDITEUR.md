@@ -6,7 +6,7 @@
 >
 > **Aucune modification de code n'a été faite.** Ce document est un constat et un plan ; chaque correction attend un GO.
 >
-> **Mise à jour du 16/12/2026.** Résolus : E2, E3. En partie : E17 (séparateur `---`), E23 (premiers tests du convertisseur).
+> **Mise à jour du 16/12/2026.** Résolus : E2, E3. En partie : E17 (séparateur `---`, listes imbriquées), E23 (premiers tests du convertisseur).
 
 ---
 
@@ -113,7 +113,7 @@ Dans le second cas, MathJax reçoit `$a<em>b</em>c$` et ne rend plus la formule.
 - une ligne vide du Markdown donne une ligne vide à l'écran autour d'une liste aussi, et pas de ligne vide donne un texte qui touche la liste. `markdownToHtml` n'enlève plus le retour à la ligne qui suit une liste (le texte ou le trait suivant se collait à la dernière puce), `Editor.js` ne donne plus de marge verticale aux listes (elle s'ajoutait à la ligne vide au-dessus), et `htmlToMarkdown` n'entoure plus chaque liste de lignes vides : il reprend celles de l'écran et fait seulement commencer la liste sur une nouvelle ligne (sinon « Exemple d'application : » se séparait de sa liste après une sauvegarde) ;
 - `htmlToMarkdown` reconnaît une `<div>` ou un `<p>` dont le contenu tient sur plusieurs lignes (drapeau `s`) : la ligne vide qui suit un bloc `$$` sur plusieurs lignes ne disparaît plus à la sauvegarde.
 
-Les listes imbriquées restent aplaties (E17).
+Les listes imbriquées sont traitées sous E17.
 
 Les défauts relevés en testant les allers-retours (« ---**1. Le théorème** », « **Date :**15/12/2026 », « *Remarque*importante ») venaient du texte laissé hors `<div>` et ont disparu avec sa mise en `<div>`.
 
@@ -240,7 +240,7 @@ Ce n'est pas un bug fonctionnel, mais c'est du travail inutile et une source de 
 
 ### E17. Le convertisseur Markdown ignore plusieurs syntaxes que Gemini produit
 
-**Statut : en partie résolu** (16/12/2026). Le séparateur `---` est un trait. Restent les listes imbriquées : Gemini les écrit avec un retrait de quatre espaces (`*   **Exemples :**` puis `    *   Le charbon fossile`), le prompt les demandant « sur plusieurs niveaux si nécessaire ». Les liens, blocs de code, titres sur plusieurs lignes et alt avec `"` n'apparaissent pas dans ce que Gemini produit avec le prompt actuel.
+**Statut : en partie résolu** (16/12/2026). Le séparateur `---` est un trait, et les listes imbriquées que Gemini écrit (le prompt les demande « sur plusieurs niveaux si nécessaire ») sont gardées. Les liens, blocs de code, titres sur plusieurs lignes et alt avec `"` n'apparaissent pas dans ce que Gemini produit avec le prompt actuel.
 
 Testé sur la fonction réelle (état de la revue) :
 
@@ -249,7 +249,7 @@ Testé sur la fonction réelle (état de la revue) :
 | `---` (séparateur, imposé par le prompt) | ✅ Résolu : `markdownToHtml` fait un `<hr>` d'une ligne de trois `-`, `*` ou `_` ou plus (règle de Markdown), `htmlToMarkdown` le remet en `---` entouré de lignes vides (avant, la suppression des balises inconnues l'aurait effacé), et `Editor.js` le dessine de la couleur du texte. Le trait est collé à ses voisins et sa marge vaut une ligne : l'écart est le même sous une liste, un titre ou un paragraphe |
 | `[texte](url)` (lien) | Affiché en texte brut avec les crochets |
 | `* item` (puce) | Voir E3 (résolu) |
-| Listes imbriquées | Aplaties |
+| Listes imbriquées | ✅ Résolu : Gemini les écrit avec un retrait de deux ou quatre espaces (`- Autres exemples :` puis `  - $2^3 = 8$`, ou `*   **Exemples :**` puis `    *   Le charbon fossile`), et elles étaient aplaties à l'ouverture. Une sauvegarde cassait aussi une sous-liste présente dans le HTML : la regex `<ul>(.*?)</ul>` s'arrêtait à la fin de la sous-liste (« - Aa1 », puis « B » sans puce). `markdownToHtml` compare maintenant le retrait d'une ligne à l'autre, sans valeur fixe, et ouvre la sous-liste dans l'élément du dessus, puces sous un numéro comprises. `htmlToMarkdown` lit les balises de liste dans l'ordre avec un compteur de profondeur et écrit 4 espaces par niveau. `Editor.js` donne une puce par niveau (rond plein, rond vide, carré). Restent : aucune touche ni bouton ne crée de sous-liste dans l'éditeur, et une sous-puce séparée de sa puce par une ligne vide reste une liste à part |
 | Blocs de code ` ``` ` | Non reconnus |
 | `<h2>` sur plusieurs lignes | La regex sans drapeau `s` ne matche pas |
 | Alt d'image contenant un `"` | Casse l'attribut `alt="..."` |
@@ -348,7 +348,7 @@ qui vide `../../PythonProjects/PromptoDYS/build_web/static/`, copie `build/` ded
 
 ### E23. Aucun test
 
-**Statut : en partie résolu**. `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces, le texte autour des listes et l'aller-retour des listes et des paragraphes (cas E3), le séparateur `---` (cas E17). Restent les cas E1, E8 et les listes imbriquées de E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
+**Statut : en partie résolu**. `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces, le texte autour des listes et l'aller-retour des listes et des paragraphes (cas E3), le séparateur `---` et les listes imbriquées (cas E17). Restent les cas E1 et E8. Lancement : `CI=true npx react-scripts test --watchAll=false`.
 
 `react-scripts test` est disponible et jsdom est déjà installé. `markdownConverter.js` est une fonction pure : les cinq reproductions de cette revue (E1, E2, E3, E8, E17) sont déjà des cas de test, il suffit de les écrire en `expect(...)`. Dix tests protègent le cœur avant toute refonte.
 
@@ -463,7 +463,7 @@ Chaque lot est un commit. Chaque étape attend un GO et s'accompagne d'une mise 
 | E9 | 🟠 Important | 12 classes Tailwind absentes, modales et boutons dégradés | Oui | Faible | 2 |
 | E10 | 🟠 Important | Lexend non chargée depuis les fichiers livrés | Oui | Trivial | 2 |
 | E11 | 🟠 Important | Polices MathJax absentes du build | À confirmer | Faible | 2 |
-| E17 | 🟠 Important | `---` (✅ résolu), liens, listes imbriquées non gérés | Oui | Moyen | 3 |
+| E17 | 🟠 Important | `---` et listes imbriquées (✅ résolus), liens non gérés | Oui | Moyen | 3 |
 | E18 | 🟡 Mineur | Images ré-encodées en PNG via le pont Python | Lecture | Faible | 2 |
 | E12 | 🟡 Mineur | Échap inopérant dans la modale (`onKeyPress`) | Lecture | Trivial | 2 |
 | E13 | 🟡 Mineur | Composants de 1 854 et 2 089 lignes | Mesuré | Moyen | 4 |

@@ -37,6 +37,103 @@ const normalizeOrphanText = (html) => {
   return normalized;
 };
 
+// Retrait d'un niveau de sous-liste à la sauvegarde : une marque, remplacée par 4 espaces après le nettoyage des
+// espaces de htmlToMarkdown, qui l'effacerait. 4 espaces conviennent sous tous les marqueurs (« - », « 1. », « 10. »)
+const LIST_INDENT_MARKER = '__LIST_INDENT__';
+const LIST_TAG_PATTERN = /<(\/?)(ul|ol|li)\b([^>]*)>/gi;
+
+/**
+ * Écrit en Markdown les listes du HTML, sous-listes comprises : une ligne par élément, en retrait selon sa profondeur.
+ * Les balises sont lues dans l'ordre avec un compteur de profondeur : une expression régulière <ul>(.*?)</ul>
+ * s'arrêtait à la fin de la première sous-liste (« - Aa1 », puis « B » sans puce). Seules les listes ouvertes
+ * comptent, donc une sous-liste à côté de son élément (<li>A</li><ul>…</ul>, forme produite par Chrome) passe aussi.
+ * Une liste n'ajoute pas de ligne vide : celles de l'écran sont les retours à la ligne entre les blocs, gardés par
+ * normalizeOrphanText. Elle commence quand même sur une nouvelle ligne : sinon, au passage suivant par
+ * markdownToHtml, le texte d'avant se colle à la première puce (« **Titre**- Définition »)
+ * @param {string} text - Le HTML en cours de conversion
+ * @returns {string} - Le même texte, listes écrites en Markdown
+ */
+const listsToMarkdown = (text) => {
+  let output = '';
+  let position = 0;
+  const openLists = []; // { marker: (index) => string, count }
+  let lines = [];
+  let line = null; // élément en cours : { prefix, text }
+
+  const endLine = () => {
+    if (line) {
+      lines.push(line.prefix + line.text.trim());
+      line = null;
+    }
+  };
+
+  // Lignes de la liste finie, sur une nouvelle ligne
+  const writeLines = () => {
+    const newLine = output && !output.endsWith('\n') ? '\n' : '';
+    output += newLine + lines.join('\n') + '\n';
+  };
+
+  const openList = (name, attributes) => {
+    const startMatch = attributes.match(/start="(\d+)"/i);
+    const start = startMatch ? parseInt(startMatch[1], 10) : 1;
+    let marker;
+    if (name === 'ul') marker = () => '- ';
+    else if (/lower-alpha/i.test(attributes)) marker = (index) => `${String.fromCharCode(96 + start + index)}. `;
+    else marker = (index) => `${start + index}. `;
+    openLists.push({ marker, count: 0 });
+  };
+
+  LIST_TAG_PATTERN.lastIndex = 0;
+  let match;
+  while ((match = LIST_TAG_PATTERN.exec(text)) !== null) {
+    const [, closing, rawName, attributes] = match;
+    const name = rawName.toLowerCase();
+    const before = text.slice(position, match.index);
+    position = LIST_TAG_PATTERN.lastIndex;
+
+    if (openLists.length === 0) {
+      output += before;
+      // Une balise <li> ou fermante hors de toute liste est ignorée
+      if (!closing && name !== 'li') {
+        lines = [];
+        openList(name, attributes);
+      }
+      continue;
+    }
+
+    // Texte entre deux balises : celui de l'élément en cours ; hors élément (après une sous-liste), une ligne à part
+    if (line) line.text += before;
+    else if (before.trim()) lines.push(LIST_INDENT_MARKER.repeat(openLists.length - 1) + before.trim());
+
+    if (name === 'li') {
+      endLine();
+      if (!closing) {
+        const list = openLists[openLists.length - 1];
+        line = { prefix: LIST_INDENT_MARKER.repeat(openLists.length - 1) + list.marker(list.count), text: '' };
+        list.count += 1;
+      }
+    } else if (!closing) {
+      // Sous-liste : le texte de l'élément qui la contient forme sa ligne
+      endLine();
+      openList(name, attributes);
+    } else {
+      endLine();
+      openLists.pop();
+      if (openLists.length === 0) writeLines();
+    }
+  }
+
+  const rest = text.slice(position);
+  if (openLists.length === 0) return output + rest;
+
+  // Liste jamais fermée : ses éléments et le texte qui suit ne sont pas perdus
+  if (line) line.text += rest;
+  else if (rest.trim()) lines.push(rest.trim());
+  endLine();
+  writeLines();
+  return output;
+};
+
 /**
  * Convertit du HTML en Markdown
  * @param {string} html - Le contenu HTML à convertir
@@ -49,9 +146,6 @@ export const htmlToMarkdown = (html) => {
   console.log('🔍 [htmlToMarkdown] HTML avant normalisation:', html);
   html = normalizeOrphanText(html);
   console.log('✅ [htmlToMarkdown] HTML après normalisation:', html);
-
-  // Retour à la ligne à mettre avant une liste trouvée à la position offset du texte, s'il n'y en a pas déjà un
-  const startOnNewLine = (offset, text) => (offset > 0 && text[offset - 1] !== '\n' ? '\n' : '');
 
   // Fonction pour normaliser les couleurs RGB vers hex
   const rgbToHex = (rgb) => {
@@ -203,50 +297,10 @@ export const htmlToMarkdown = (html) => {
 
     // Séparateur : entouré d'une ligne vide, sans quoi le texte collé au-dessus en ferait un titre en Markdown.
     // Sans cette ligne, la suppression des balises inconnues plus bas le faisait disparaître à la sauvegarde
-    .replace(/<hr[^>]*>/gi, '\n\n---\n\n')
+    .replace(/<hr[^>]*>/gi, '\n\n---\n\n');
 
-    // Traiter les listes dans l'ordre de priorité : OL alphabétiques -> OL numériques -> UL puces
-    // Une liste n'ajoute pas de ligne vide : celles de l'écran sont les retours à la ligne entre les blocs, gardés par
-    // normalizeOrphanText. Les ajouter toujours séparait, après une sauvegarde, une liste du texte collé à elle.
-    // Elle commence quand même sur une nouvelle ligne (startOnNewLine) : sinon, au passage suivant par
-    // markdownToHtml, le texte d'avant se colle à la première puce (« **Titre**- Définition »)
-
-    // 1. Listes alphabétiques (OL avec style lower-alpha) - DÉTECTION AMÉLIORÉE
-    .replace(/<ol[^>]*(?:style="[^"]*list-style-type:\s*lower-alpha[^"]*"|style="[^"]*lower-alpha[^"]*")[^>]*>(.*?)<\/ol>/gis, (match, content, offset, text) => {
-      const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
-      const startMatch = match.match(/start="(\d+)"/);
-      const startIndex = startMatch ? parseInt(startMatch[1]) - 1 : 0;
-
-      return startOnNewLine(offset, text) + items.map((item, index) => {
-        const itemText = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
-        const letter = String.fromCharCode(97 + startIndex + index);
-        return `${letter}. ${itemText}`;
-      }).join('\n') + '\n';
-    })
-
-    // 2. Listes numérotées (OL sans style lower-alpha) - REGEX RENFORCÉE
-    .replace(/<ol(?![^>]*(?:style="[^"]*list-style-type:\s*lower-alpha|style="[^"]*lower-alpha))[^>]*>(.*?)<\/ol>/gis, (match, content, offset, text) => {
-      const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
-      const startMatch = match.match(/start="(\d+)"/);
-      const startNumber = startMatch ? parseInt(startMatch[1]) : 1;
-
-      return startOnNewLine(offset, text) + items.map((item, index) => {
-        const itemText = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
-        return `${startNumber + index}. ${itemText}`;
-      }).join('\n') + '\n';
-    })
-
-    // 3. Listes à puces (UL) - NETTOYAGE DES BALISES INTERNES
-    .replace(/<ul[^>]*>(.*?)<\/ul>/gis, (match, content, offset, text) => {
-      const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
-      return startOnNewLine(offset, text) + items.map(item => {
-        const itemText = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1')
-          .replace(/<[^>]+>/g, '') // Supprimer toutes les balises internes
-          .trim();
-        return `- ${itemText}`;
-      }).join('\n') + '\n';
-    })
-
+  // Listes et sous-listes, lues balise par balise (listsToMarkdown) : une expression régulière n'y suffit pas
+  markdown = listsToMarkdown(markdown)
     // Restaurer les spans colorés
     .replace(/__COLOR_SPAN_(\d+)__/g, (match, index) => {
       return colorSpanMarkers[parseInt(index)] || '';
@@ -263,6 +317,9 @@ export const htmlToMarkdown = (html) => {
     // Nettoyer les espaces multiples
     .replace(/[ \t]+/g, ' ')
     .replace(/\n[ \t]+/g, '\n')
+
+    // Retrait des sous-listes, après le nettoyage des espaces qui l'effacerait
+    .replace(new RegExp(LIST_INDENT_MARKER, 'g'), '    ')
 
     // Normaliser les sauts de ligne sans détruire la structure
     .replace(/\n{3,}/g, '\n\n') // Maximum 2 sauts consécutifs
@@ -285,6 +342,74 @@ const ITALIC_PATTERN = /(?<![\p{L}\p{N}_*)])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?!
 
 // Séparateur : une ligne faite seulement d'au moins trois -, * ou _ (le même caractère), espaces permis (règle de Markdown)
 const HORIZONTAL_RULE_PATTERN = /^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/gm;
+
+// Ligne de liste : retrait, puis puce (-, * ou +, Gemini écrit souvent *), numéro (1.) ou lettre (a.), puis un espace.
+// Retrait [ \t]* et non \s*, qui avalerait la ligne vide d'avant (le paragraphe précédent perdait sa <div>, et deux
+// listes séparées par une ligne vide fusionnaient)
+const LIST_LINE_PATTERN = /^([ \t]*)(?:([-*+])|(\d+)\.|([a-z])\.)[ \t]+(.+)$/;
+// Suite de lignes de liste qui se suivent, sans ligne vide entre elles
+const LIST_RUN_PATTERN = /^(?:[ \t]*(?:[-*+]|\d+\.|[a-z]\.)[ \t]+.+(?:\n|$))+/gm;
+const LIST_STYLE = 'padding-left: 2.5em;';
+
+/**
+ * Fait le HTML d'une suite de lignes de liste, sous-listes comprises.
+ * Le retrait est comparé d'une ligne à l'autre, sans valeur fixe (Gemini en met 2 ou 4, une tabulation compte 4) :
+ * plus à droite, la ligne ouvre une sous-liste dans l'élément du dessus ; plus à gauche, elle ferme les sous-listes
+ * jusqu'au niveau dont elle est le plus proche. Au même niveau, un autre type (puce, numéro, lettre) commence une
+ * nouvelle liste. Une liste numérotée ou à lettres part du numéro ou de la lettre de son premier élément
+ * @param {string} run - Lignes de liste consécutives
+ * @returns {string} - Les listes en HTML, sur une seule ligne suivie d'un retour à la ligne
+ */
+const listRunToHtml = (run) => {
+  const levels = []; // listes ouvertes, de la plus à gauche à la plus à droite : { indent, type, tag }
+  let html = '';
+
+  const openList = (indent, type, number, letter) => {
+    let tag = 'ul';
+    let attributes = ` style="${LIST_STYLE}"`;
+    if (type === 'number') {
+      tag = 'ol';
+      const start = parseInt(number, 10);
+      if (start > 1) attributes += ` start="${start}"`;
+    } else if (type === 'letter') {
+      tag = 'ol';
+      attributes = ` style="list-style-type: lower-alpha; ${LIST_STYLE}"`;
+      const start = letter.charCodeAt(0) - 96; // a=1, b=2...
+      if (start > 1) attributes += ` start="${start}"`;
+    }
+    html += `<${tag}${attributes}><li>`;
+    levels.push({ indent, type, tag });
+  };
+
+  const closeList = () => {
+    html += `</li></${levels.pop().tag}>`;
+  };
+
+  for (const rawLine of run.split('\n')) {
+    const match = rawLine.match(LIST_LINE_PATTERN);
+    if (!match) continue;
+    const [, spaces, bullet, number, letter, content] = match;
+    const indent = spaces.replace(/\t/g, '    ').length;
+    const type = bullet ? 'bullet' : (number ? 'number' : 'letter');
+
+    // Fermer les sous-listes dont la ligne est au niveau du parent ou plus à gauche
+    while (levels.length > 1 && indent <= levels[levels.length - 2].indent) closeList();
+
+    const current = levels[levels.length - 1];
+    if (!current || indent > current.indent) {
+      openList(indent, type, number, letter);
+    } else if (type !== current.type) {
+      closeList();
+      openList(current.indent, type, number, letter);
+    } else {
+      html += '</li><li>';
+    }
+    html += content;
+  }
+
+  while (levels.length > 0) closeList();
+  return html + '\n';
+};
 
 /**
  * Convertit du Markdown en HTML
@@ -360,87 +485,9 @@ export const markdownToHtml = (markdown) => {
     .replace(BOLD_PATTERN, '<strong>$1</strong>')
     .replace(ITALIC_PATTERN, '<em>$1</em>')
 
-    // TRAITER LES LISTES AVANT LA CONVERSION \n -> <br>
-    // Retrait en début de ligne : [ \t]* et non \s*, qui avalerait la ligne vide d'avant (le paragraphe précédent
-    // perdait sa <div>, et deux listes séparées par une ligne vide fusionnaient)
-
-    // Listes à puces : -, * ou + suivi d'un espace (Gemini écrit souvent *). L'italique est déjà converti :
-    // une étoile de puce, suivie d'un espace, n'en est jamais une
-    .replace(/^([ \t]*)[-*+]\s+(.+)$/gm, '<li data-type="bullet">$2</li>')
-
-    // Listes numérotées - préserver le numéro original
-    .replace(/^([ \t]*)(\d+)\.\s+(.+)$/gm, '<li data-type="number" data-number="$2">$3</li>')
-
-    // Listes alphabétiques - préserver la lettre originale
-    .replace(/^([ \t]*)([a-z])\.\s+(.+)$/gm, '<li data-type="letter" data-letter="$2">$3</li>')
-
-    // Regrouper les éléments de liste consécutifs PAR TYPE HOMOGÈNE
-    .replace(/(<li[^>]*data-type="[^"]*"[^>]*>.*?<\/li>\n?)+/gs, (match) => {
-      const items = match.match(/<li[^>]*data-type="[^"]*"[^>]*>.*?<\/li>/gs) || [];
-      const groups = [];
-      let currentGroup = [];
-      let currentType = null;
-
-      // Séparer par type homogène
-      for (const item of items) {
-        const typeMatch = item.match(/data-type="([^"]*)"/);
-        const itemType = typeMatch ? typeMatch[1] : null;
-
-        if (itemType !== currentType) {
-          // Nouveau type détecté - finaliser le groupe précédent
-          if (currentGroup.length > 0) {
-            groups.push({ type: currentType, items: currentGroup });
-          }
-          currentGroup = [item];
-          currentType = itemType;
-        } else {
-          // Même type - ajouter au groupe actuel
-          currentGroup.push(item);
-        }
-      }
-
-      // Finaliser le dernier groupe
-      if (currentGroup.length > 0) {
-        groups.push({ type: currentType, items: currentGroup });
-      }
-
-      // Convertir chaque groupe en HTML approprié
-      return groups.map(group => {
-        const { type, items } = group;
-
-        if (type === 'letter') {
-          // Listes alphabétiques
-          const firstLetterMatch = items[0].match(/data-letter="([a-z])"/);
-          const startLetter = firstLetterMatch ? firstLetterMatch[1] : 'a';
-          const startIndex = startLetter.charCodeAt(0) - 97; // a=0, b=1, c=2...
-          const cleanItems = items.map(item => item.replace(/ data-type="[^"]*"| data-letter="[^"]*"/g, ''));
-
-          if (startIndex > 0) {
-            return `<ol style="list-style-type: lower-alpha; padding-left: 2.5em;" start="${startIndex + 1}">${cleanItems.join('')}</ol>`;
-          } else {
-            return `<ol style="list-style-type: lower-alpha; padding-left: 2.5em;">${cleanItems.join('')}</ol>`;
-          }
-        } else if (type === 'number') {
-          // Listes numérotées
-          const firstNumberMatch = items[0].match(/data-number="(\d+)"/);
-          const startNumber = firstNumberMatch ? parseInt(firstNumberMatch[1]) : 1;
-          const cleanItems = items.map(item => item.replace(/ data-type="[^"]*"| data-number="[^"]*"/g, ''));
-
-          if (startNumber > 1) {
-            return `<ol style="padding-left: 2.5em;" start="${startNumber}">${cleanItems.join('')}</ol>`;
-          } else {
-            return `<ol style="padding-left: 2.5em;">${cleanItems.join('')}</ol>`;
-          }
-        } else if (type === 'bullet') {
-          // Listes à puces
-          const cleanItems = items.map(item => item.replace(/ data-type="[^"]*"/g, ''));
-          return `<ul style="padding-left: 2.5em;">${cleanItems.join('')}</ul>`;
-        } else {
-          // Type inconnu - retourner tel quel
-          return items.join('');
-        }
-      }).join('\n') + '\n';
-    })
+    // Listes et sous-listes, avant la conversion \n -> <br>. L'italique est déjà converti : une étoile de puce,
+    // suivie d'un espace, n'en est jamais une
+    .replace(LIST_RUN_PATTERN, listRunToHtml)
 
     // Traiter les paragraphes par blocs séparés par double saut AVANT conversion \n → <br>
     .split('\n\n')
