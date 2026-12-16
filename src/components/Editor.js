@@ -1465,6 +1465,14 @@ const Editor = forwardRef(({
             .editor-content ol[style*="lower-alpha"] {
               list-style-type: lower-alpha;
             }
+            /* Sous-listes : une puce par niveau (rond plein, rond vide, carré), sinon la règle ul ci-dessus
+               donnerait la même à tous */
+            .editor-content :is(ul, ol) ul {
+              list-style-type: circle;
+            }
+            .editor-content :is(ul, ol) :is(ul, ol) ul {
+              list-style-type: square;
+            }
             .editor-content li {
               margin: 0.25em 0;
             }
