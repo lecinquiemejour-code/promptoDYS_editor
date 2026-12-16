@@ -18,7 +18,11 @@ const normalizeOrphanText = (html) => {
     if (node.nodeType === Node.TEXT_NODE) {
       // C'est du texte brut orphelin (comme "salut" sans <div>)
       const text = node.textContent.trim();
-      if (text) {
+      if (!text && node.textContent.includes('\n')) {
+        // Retour à la ligne entre deux blocs : l'éditeur est en pre-wrap, il s'affiche comme une ligne vide.
+        // Le jeter faisait perdre à la sauvegarde la ligne vide entre deux paragraphes
+        normalizedNodes.push('\n');
+      } else if (text) {
         console.log('🔧 [normalizeOrphanText] Texte orphelin détecté:', text);
         normalizedNodes.push(`<div>${text}</div>`);
       }
@@ -424,11 +428,32 @@ export const markdownToHtml = (markdown) => {
       block = block.trim();
       if (!block) return '';
 
-      // Si c'est déjà du HTML (titres, listes), le garder tel quel SANS conversion \n → <br>
-      if (block.match(/^<h[1-6]|<ul|<ol/)) return block;
-
-      // Si le bloc contient des listes, ne pas l'envelopper dans des divs
-      if (block.match(/<ul|<ol/)) return block;
+      // Bloc qui contient un titre ou une liste : ces lignes restent telles quelles, et le texte autour (explication
+      // sous une puce, phrase avant une liste ou sous un titre) devient une <div> comme les autres paragraphes.
+      // Laissé nu, ce texte n'avait pas d'espacement : le \n qui le suivait finissait sa ligne au lieu de s'afficher
+      // comme une ligne vide (pre-wrap), et le --- suivant se collait à lui
+      if (/<(?:h[1-6]|ul|ol)[ >]/.test(block)) {
+        const parts = [];
+        let textLines = [];
+        const flushText = () => {
+          if (textLines.length > 0) {
+            parts.push(`<div>${textLines.join('<br>')}</div>`);
+            textLines = [];
+          }
+        };
+        for (const rawLine of block.split('\n')) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          if (/^<(?:h[1-6]|ul|ol|p)[ >]/.test(line)) {
+            flushText();
+            parts.push(line);
+          } else {
+            textLines.push(line);
+          }
+        }
+        flushText();
+        return parts.join('');
+      }
 
       // Pour les autres blocs, convertir \n → <br> puis traiter
       const processedBlock = block.replace(/\n(?!\n)(?!$)/g, '<br>');

@@ -6,7 +6,7 @@
 >
 > **Aucune modification de code n'a été faite.** Ce document est un constat et un plan ; chaque correction attend un GO.
 >
-> **Mise à jour du 15/12/2026.** Résolus : E2 (branche `fix/math-asterisks`), E3 (branches `fix/math-asterisks` et `fix/star-bullets`). En partie : E23 (premiers tests du convertisseur).
+> **Mise à jour du 16/12/2026.** Résolus : E2, E3. En partie : E23 (premiers tests du convertisseur).
 
 ---
 
@@ -78,11 +78,11 @@ Sortie MD   : "Si x3 alors ok"
 
 ### E2. Les astérisques des calculs sont convertis en italique
 
-**Statut : ✅ résolu** (branche `fix/math-asterisks`, 15/12/2026). Trois correctifs :
+**Statut : ✅ résolu** (15/12/2026). Trois correctifs :
 - `markdownToHtml` met les formules `$...$` et `$$...$$` à l'abri par des marqueurs avant toute conversion, et l'italique suit la même règle que le rapport PDF de PromptoDYS_app : pas d'espace juste après l'étoile ouvrante ni juste avant la fermante, pas d'italique au milieu d'un mot, et pas d'italique qui commence après `)` ou finit avant `(`. Le gras suit la même règle, sur une seule ligne. `2*3*4`, `a*b*c`, `2 * 3 * 4`, `$x*y*z$`, `(x+1)*(x+2)*(x+3)` et `2**3 = 8 et 3**2 = 9` restent tels quels.
 - `cleanIsolatedAsterisks` est remplacée par `cleanBlankLines`, qui ne touche plus aux `*`. Elle supprimait les étoiles « isolées » (`5 * 3` devenait `5  3`, `$a*b*c$` devenait `$a*bc$`) et laissait fuir un marqueur `__BOLD_n__` quand un gras était dans un italique (`*voir **page 3** ici*` devenait `*voir __BOLD_0__ ici*`) : c'est la source des marqueurs que Python remplace par `---`.
 - `isMarkdownContent` est supprimée. `readMarkdown` et `readDocumentData` s'en servaient pour deviner si le contenu était du Markdown ; dans l'éditeur visuel, le seul ouvert aux élèves, c'est toujours du HTML. Deux étoiles (`2*3*4`, ou une dans deux paragraphes différents) suffisaient à faire envoyer le HTML brut à Python, recopié ensuite dans la note d'origine. Le format se déduit maintenant de la vue seule (`viewMode === 'markdown'`).
-- Effet de bord corrigé dans la même branche : toutes les notes passent maintenant par `htmlToMarkdown`, qui supprimait les lignes vides avant toute conversion (`.replace(/\n\s*\n/g, '\n')`). Or un texte collé garde ses retours à la ligne dans le texte (`<p>a\n\nb</p>`, affiché grâce à `white-space: pre-wrap`) : une note collée perdait les lignes vides entre ses parties. Elles sont gardées, au plus une à la suite. Avant, une note collée ne les gardait que si `isMarkdownContent` faisait envoyer le HTML brut.
+- Effet de bord corrigé en même temps : toutes les notes passent maintenant par `htmlToMarkdown`, qui supprimait les lignes vides avant toute conversion (`.replace(/\n\s*\n/g, '\n')`). Or un texte collé garde ses retours à la ligne dans le texte (`<p>a\n\nb</p>`, affiché grâce à `white-space: pre-wrap`) : une note collée perdait les lignes vides entre ses parties. Elles sont gardées, au plus une à la suite. Avant, une note collée ne les gardait que si `isMarkdownContent` faisait envoyer le HTML brut.
 
 Tests : `src/utils/markdownConverter.test.js`.
 
@@ -103,15 +103,17 @@ Dans le second cas, MathJax reçoit `$a<em>b</em>c$` et ne rend plus la formule.
 
 ### E3. Les listes à puces écrites avec `*` perdent leurs puces
 
-**Statut : ✅ résolu** (branches `fix/math-asterisks` puis `fix/star-bullets`) :
+**Statut : ✅ résolu** (15 et 16/12/2026) :
 - le nettoyage ne supprime plus les étoiles, et la règle d'italique ne prend plus `* pomme` pour de l'italique ;
 - `markdownToHtml` reconnaît les puces `-`, `*` et `+` ;
 - les regex de listes acceptent un retrait d'espaces ou de tabulations seulement (`[ \t]*` au lieu de `\s*`) : `\s*` avalait la ligne vide d'avant, le paragraphe qui précède une liste perdait sa `<div>` et deux listes séparées par une ligne vide fusionnaient ;
-- `htmlToMarkdown` entoure chaque liste d'une ligne vide : sans elle, au passage suivant, le paragraphe d'avant se collait à la première puce (« **Titre**- Définition »), après une sauvegarde puis une réouverture par exemple. Plusieurs allers-retours donnent maintenant le même Markdown.
+- `htmlToMarkdown` entoure chaque liste d'une ligne vide : sans elle, au passage suivant, le paragraphe d'avant se collait à la première puce (« **Titre**- Définition »), après une sauvegarde puis une réouverture par exemple. Plusieurs allers-retours donnent maintenant le même Markdown ;
+- dans un bloc qui contient une liste ou un titre, `markdownToHtml` met le texte autour (explication sous une puce, phrase collée avant une liste ou sous un titre) dans une `<div>`. Laissé nu, ce texte n'avait pas d'espacement : en pre-wrap, le `\n` qui le suivait finissait sa ligne au lieu de s'afficher comme une ligne vide, et le `---` suivant se collait à lui ;
+- `normalizeOrphanText`, au début de `htmlToMarkdown`, garde le retour à la ligne entre deux blocs (affiché comme une ligne vide en pre-wrap) au lieu de le jeter : la ligne vide entre deux paragraphes ne disparaît plus à la sauvegarde.
 
 Les listes imbriquées restent aplaties (E17).
 
-Restent, constatés en testant les allers-retours, hors listes : un `---` se colle au paragraphe en gras qui le suit (« ---**1. Le théorème** »), une ligne `$$` fermante au paragraphe suivant (« $$Fin. »), et autour d'un gras ou d'un italique hors `<div>`, des espaces disparaissent ou des retours à la ligne apparaissent (« **Date :**15/12/2026 », « *Remarque*importante »).
+Reste, constaté en testant les allers-retours, hors listes : la ligne vide qui suit un bloc `$$` sur plusieurs lignes disparaît à la sauvegarde (« $$\nFin. »). Les autres défauts relevés au même moment (« ---**1. Le théorème** », « **Date :**15/12/2026 », « *Remarque*importante ») venaient du texte laissé hors `<div>` et ont disparu avec sa mise en `<div>`.
 
 **Où.** [markdownToHtml](../src/utils/markdownConverter.js#L320) ne reconnaît que `- `. Le nettoyage de [useEelBridge.js:34](../src/hooks/useEelBridge.js#L34) supprime ensuite tous les `*` restants.
 
@@ -342,7 +344,7 @@ qui vide `../../PythonProjects/PromptoDYS/build_web/static/`, copie `build/` ded
 
 ### E23. Aucun test
 
-**Statut : en partie résolu** (branche `fix/math-asterisks`). `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces et l'aller-retour des listes (cas E3). Restent les cas E1, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
+**Statut : en partie résolu**. `src/utils/markdownConverter.test.js` couvre l'italique, les étoiles des calculs, les formules, `cleanBlankLines` et les lignes vides de `htmlToMarkdown` (cas E2), les puces, le texte autour des listes et l'aller-retour des listes et des paragraphes (cas E3). Restent les cas E1, E8 et E17. Lancement : `CI=true npx react-scripts test --watchAll=false`.
 
 `react-scripts test` est disponible et jsdom est déjà installé. `markdownConverter.js` est une fonction pure : les cinq reproductions de cette revue (E1, E2, E3, E8, E17) sont déjà des cas de test, il suffit de les écrire en `expect(...)`. Dix tests protègent le cœur avant toute refonte.
 
