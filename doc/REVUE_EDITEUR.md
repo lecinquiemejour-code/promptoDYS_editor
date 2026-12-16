@@ -109,11 +109,13 @@ Dans le second cas, MathJax reçoit `$a<em>b</em>c$` et ne rend plus la formule.
 - les regex de listes acceptent un retrait d'espaces ou de tabulations seulement (`[ \t]*` au lieu de `\s*`) : `\s*` avalait la ligne vide d'avant, le paragraphe qui précède une liste perdait sa `<div>` et deux listes séparées par une ligne vide fusionnaient ;
 - `htmlToMarkdown` entoure chaque liste d'une ligne vide : sans elle, au passage suivant, le paragraphe d'avant se collait à la première puce (« **Titre**- Définition »), après une sauvegarde puis une réouverture par exemple. Plusieurs allers-retours donnent maintenant le même Markdown ;
 - dans un bloc qui contient une liste ou un titre, `markdownToHtml` met le texte autour (explication sous une puce, phrase collée avant une liste ou sous un titre) dans une `<div>`. Laissé nu, ce texte n'avait pas d'espacement : en pre-wrap, le `\n` qui le suivait finissait sa ligne au lieu de s'afficher comme une ligne vide, et le `---` suivant se collait à lui ;
-- `normalizeOrphanText`, au début de `htmlToMarkdown`, garde le retour à la ligne entre deux blocs (affiché comme une ligne vide en pre-wrap) au lieu de le jeter : la ligne vide entre deux paragraphes ne disparaît plus à la sauvegarde.
+- `normalizeOrphanText`, au début de `htmlToMarkdown`, garde le retour à la ligne entre deux blocs (affiché comme une ligne vide en pre-wrap) au lieu de le jeter : la ligne vide entre deux paragraphes ne disparaît plus à la sauvegarde ;
+- une ligne vide du Markdown donne une ligne vide à l'écran autour d'une liste aussi, et pas de ligne vide donne un texte qui touche la liste. `markdownToHtml` n'enlève plus le retour à la ligne qui suit une liste (le texte ou le trait suivant se collait à la dernière puce), `Editor.js` ne donne plus de marge verticale aux listes (elle s'ajoutait à la ligne vide au-dessus), et `htmlToMarkdown` n'entoure plus chaque liste de lignes vides : il reprend celles de l'écran et fait seulement commencer la liste sur une nouvelle ligne (sinon « Exemple d'application : » se séparait de sa liste après une sauvegarde) ;
+- `htmlToMarkdown` reconnaît une `<div>` ou un `<p>` dont le contenu tient sur plusieurs lignes (drapeau `s`) : la ligne vide qui suit un bloc `$$` sur plusieurs lignes ne disparaît plus à la sauvegarde.
 
 Les listes imbriquées restent aplaties (E17).
 
-Reste, constaté en testant les allers-retours, hors listes : la ligne vide qui suit un bloc `$$` sur plusieurs lignes disparaît à la sauvegarde (« $$\nFin. »). Les autres défauts relevés au même moment (« ---**1. Le théorème** », « **Date :**15/12/2026 », « *Remarque*importante ») venaient du texte laissé hors `<div>` et ont disparu avec sa mise en `<div>`.
+Les défauts relevés en testant les allers-retours (« ---**1. Le théorème** », « **Date :**15/12/2026 », « *Remarque*importante ») venaient du texte laissé hors `<div>` et ont disparu avec sa mise en `<div>`.
 
 **Où.** [markdownToHtml](../src/utils/markdownConverter.js#L320) ne reconnaît que `- `. Le nettoyage de [useEelBridge.js:34](../src/hooks/useEelBridge.js#L34) supprime ensuite tous les `*` restants.
 

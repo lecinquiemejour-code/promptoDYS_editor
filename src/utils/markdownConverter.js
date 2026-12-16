@@ -50,6 +50,9 @@ export const htmlToMarkdown = (html) => {
   html = normalizeOrphanText(html);
   console.log('✅ [htmlToMarkdown] HTML après normalisation:', html);
 
+  // Retour à la ligne à mettre avant une liste trouvée à la position offset du texte, s'il n'y en a pas déjà un
+  const startOnNewLine = (offset, text) => (offset > 0 && text[offset - 1] !== '\n' ? '\n' : '');
+
   // Fonction pour normaliser les couleurs RGB vers hex
   const rgbToHex = (rgb) => {
     const match = rgb.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
@@ -182,14 +185,18 @@ export const htmlToMarkdown = (html) => {
     .replace(/<em[^>]*>(.*?)<\/em>/gi, '*$1*')
     .replace(/<i[^>]*>(.*?)<\/i>/gi, '*$1*')
 
+    // Paragraphes et divs : drapeau s, car leur contenu peut tenir sur plusieurs lignes (formule $$ sur plusieurs
+    // lignes, texte collé). Sans lui, la balise fermante n'était pas convertie en retour à la ligne, et la ligne vide
+    // qui suivait ce bloc disparaissait à la sauvegarde
+
     // Paragraphes - vrais blocs avec double saut de ligne
-    .replace(/<p[^>]*>(.*?)<\/p>/gi, (match, content) => {
+    .replace(/<p[^>]*>(.*?)<\/p>/gis, (match, content) => {
       const trimmed = content.trim();
       return trimmed ? `${trimmed}\n\n` : '';
     })
 
     // Divs génériques - lignes simples
-    .replace(/<div[^>]*>(.*?)<\/div>/gi, '$1\n')
+    .replace(/<div[^>]*>(.*?)<\/div>/gis, '$1\n')
 
     // Sauts de ligne
     .replace(/<br\s*\/?>/gi, '\n')
@@ -199,43 +206,45 @@ export const htmlToMarkdown = (html) => {
     .replace(/<hr[^>]*>/gi, '\n\n---\n\n')
 
     // Traiter les listes dans l'ordre de priorité : OL alphabétiques -> OL numériques -> UL puces
-    // Chaque liste est entourée d'une ligne vide : sinon, au passage suivant par markdownToHtml, le paragraphe
-    // d'avant se colle à la première puce (« **Titre**- Définition »). Les lignes vides en trop sont réduites à la fin.
+    // Une liste n'ajoute pas de ligne vide : celles de l'écran sont les retours à la ligne entre les blocs, gardés par
+    // normalizeOrphanText. Les ajouter toujours séparait, après une sauvegarde, une liste du texte collé à elle.
+    // Elle commence quand même sur une nouvelle ligne (startOnNewLine) : sinon, au passage suivant par
+    // markdownToHtml, le texte d'avant se colle à la première puce (« **Titre**- Définition »)
 
     // 1. Listes alphabétiques (OL avec style lower-alpha) - DÉTECTION AMÉLIORÉE
-    .replace(/<ol[^>]*(?:style="[^"]*list-style-type:\s*lower-alpha[^"]*"|style="[^"]*lower-alpha[^"]*")[^>]*>(.*?)<\/ol>/gis, (match, content) => {
+    .replace(/<ol[^>]*(?:style="[^"]*list-style-type:\s*lower-alpha[^"]*"|style="[^"]*lower-alpha[^"]*")[^>]*>(.*?)<\/ol>/gis, (match, content, offset, text) => {
       const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
       const startMatch = match.match(/start="(\d+)"/);
       const startIndex = startMatch ? parseInt(startMatch[1]) - 1 : 0;
 
-      return '\n\n' + items.map((item, index) => {
-        const text = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
+      return startOnNewLine(offset, text) + items.map((item, index) => {
+        const itemText = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
         const letter = String.fromCharCode(97 + startIndex + index);
-        return `${letter}. ${text}`;
-      }).join('\n') + '\n\n';
+        return `${letter}. ${itemText}`;
+      }).join('\n') + '\n';
     })
 
     // 2. Listes numérotées (OL sans style lower-alpha) - REGEX RENFORCÉE
-    .replace(/<ol(?![^>]*(?:style="[^"]*list-style-type:\s*lower-alpha|style="[^"]*lower-alpha))[^>]*>(.*?)<\/ol>/gis, (match, content) => {
+    .replace(/<ol(?![^>]*(?:style="[^"]*list-style-type:\s*lower-alpha|style="[^"]*lower-alpha))[^>]*>(.*?)<\/ol>/gis, (match, content, offset, text) => {
       const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
       const startMatch = match.match(/start="(\d+)"/);
       const startNumber = startMatch ? parseInt(startMatch[1]) : 1;
 
-      return '\n\n' + items.map((item, index) => {
-        const text = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
-        return `${startNumber + index}. ${text}`;
-      }).join('\n') + '\n\n';
+      return startOnNewLine(offset, text) + items.map((item, index) => {
+        const itemText = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1').trim();
+        return `${startNumber + index}. ${itemText}`;
+      }).join('\n') + '\n';
     })
 
     // 3. Listes à puces (UL) - NETTOYAGE DES BALISES INTERNES
-    .replace(/<ul[^>]*>(.*?)<\/ul>/gis, (match, content) => {
+    .replace(/<ul[^>]*>(.*?)<\/ul>/gis, (match, content, offset, text) => {
       const items = content.match(/<li[^>]*>(.*?)<\/li>/gis) || [];
-      return '\n\n' + items.map(item => {
-        const text = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1')
+      return startOnNewLine(offset, text) + items.map(item => {
+        const itemText = item.replace(/<li[^>]*>(.*?)<\/li>/gis, '$1')
           .replace(/<[^>]+>/g, '') // Supprimer toutes les balises internes
           .trim();
-        return `- ${text}`;
-      }).join('\n') + '\n\n';
+        return `- ${itemText}`;
+      }).join('\n') + '\n';
     })
 
     // Restaurer les spans colorés
@@ -488,7 +497,9 @@ export const markdownToHtml = (markdown) => {
 
     // Nettoyer les <br> et espaces indésirables après les balises de bloc
     .replace(/(<\/(?:ul|ol|h[1-6])>)\s*<br>/g, '$1')
-    .replace(/(<\/(?:ul|ol|h[1-6])>)\s*\n/g, '$1')
+    // Après un titre seulement : sa marge fait déjà l'écart. Après une liste, le retour à la ligne est la ligne vide
+    // du Markdown (affichée par pre-wrap) : l'enlever collait à la liste le texte ou le trait suivant
+    .replace(/(<\/h[1-6]>)\s*\n/g, '$1')
 
     // Le trait se colle à ses voisins : sa marge (Editor.js) fait seule l'écart, le même au-dessus et au-dessous.
     // Avec les retours à la ligne, il y avait une ligne vide au-dessus d'un trait sous un paragraphe, mais aucune
